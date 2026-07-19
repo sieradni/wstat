@@ -13,7 +13,6 @@ public partial class MainWindow : Window
     private readonly DashboardViewModel _viewModel;
     private double _hourWidth = 60;
     private bool _syncingScroll;
-    private string? _lastPopupText;
 
     public MainWindow(DashboardViewModel viewModel)
     {
@@ -26,11 +25,22 @@ public partial class MainWindow : Window
         OnTimelineUpdated();
         OnApplicationsUpdated();
 
-        PreviewMouseMove += Window_PreviewMouseMove;
-        Deactivated += (_, _) => timelinePopup.IsOpen = false;
-
         timelineControl.SelectionChanged += OnTimelineSelectionChanged;
         PreviewKeyDown += Window_PreviewKeyDown;
+
+        ApplyThemeResources();
+        ThemeManager.ThemeChanged += OnThemeChanged;
+    }
+
+    private void ApplyThemeResources()
+    {
+        Background = ThemeManager.GetBrush("WindowBackgroundBrush");
+        Foreground = ThemeManager.GetBrush("WindowForegroundBrush");
+    }
+
+    private void OnThemeChanged()
+    {
+        Dispatcher.Invoke(ApplyThemeResources);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -124,7 +134,7 @@ public partial class MainWindow : Window
 
         var count = selected.Count;
         var msg = count == 1
-            ? $"Delete the selected activity record?"
+            ? "Delete the selected activity record?"
             : $"Delete {count} selected activity records?\n\nThis cannot be undone.";
 
         var result = System.Windows.MessageBox.Show(
@@ -137,48 +147,6 @@ public partial class MainWindow : Window
 
         var ids = selected.Select(e => e.Id).ToList();
         _viewModel.DeleteEntries(ids);
-    }
-
-    private void Window_PreviewMouseMove(object sender, System.Windows.Input.MouseEventArgs e)
-    {
-        if (timelineControl.IsVisible == false || timelineControl.IsDragging)
-        {
-            timelinePopup.IsOpen = false;
-            return;
-        }
-
-        var pos = e.GetPosition(timelineControl);
-
-        if (pos.X < 0 || pos.X >= timelineControl.ActualWidth ||
-            pos.Y < 32 || pos.Y < 0)
-        {
-            timelinePopup.IsOpen = false;
-            return;
-        }
-
-        var entry = timelineControl.GetEntryAt(pos);
-        if (entry != null)
-        {
-            var endStr = entry.EndTime == DateTime.MinValue ? "now" : entry.EndTime.ToString("HH:mm");
-            var range = $"{entry.StartTime:HH:mm} - {endStr}";
-            var dur = entry.DurationSeconds >= 3600
-                ? $"{entry.DurationSeconds / 3600}h {(entry.DurationSeconds % 3600) / 60}m"
-                : $"{entry.DurationSeconds / 60}m {entry.DurationSeconds % 60}s";
-            var name = System.IO.Path.GetFileNameWithoutExtension(entry.AppName);
-            if (string.IsNullOrEmpty(name)) name = entry.AppName;
-
-            var text = $"{name}\n{entry.WindowTitle}\n{range}  ({dur})";
-            if (text != _lastPopupText)
-            {
-                _lastPopupText = text;
-                timelinePopupText.Text = text;
-            }
-            timelinePopup.IsOpen = true;
-            return;
-        }
-
-        timelinePopup.IsOpen = false;
-        _lastPopupText = null;
     }
 
     private void BarsScroller_ScrollChanged(object sender, ScrollChangedEventArgs e)
@@ -229,7 +197,6 @@ public partial class MainWindow : Window
 
     private void TabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        timelinePopup.IsOpen = false;
     }
 
     protected override void OnStateChanged(EventArgs e)

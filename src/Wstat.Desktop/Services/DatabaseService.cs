@@ -422,6 +422,29 @@ public class DatabaseService : IDatabaseService, IDisposable
         }
     }
 
+    public int DeleteRecordsOlderThan(int retentionDays)
+    {
+        if (retentionDays <= 0) return 0;
+        var cutoff = _clock.Now.AddDays(-retentionDays);
+
+        _rwLock.EnterWriteLock();
+        try
+        {
+            using var cmd = _connection.CreateCommand();
+            cmd.CommandText = """
+                DELETE FROM ActivityLog
+                WHERE StartTime < $cutoff
+                AND EndTime IS NOT NULL;
+                """;
+            cmd.Parameters.AddWithValue("$cutoff", cutoff.ToString(Constants.IsoFormat));
+            return cmd.ExecuteNonQuery();
+        }
+        finally
+        {
+            _rwLock.ExitWriteLock();
+        }
+    }
+
     public void Dispose()
     {
         _connection?.Close();

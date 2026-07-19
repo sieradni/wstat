@@ -1,0 +1,338 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ======= NAMED APPLICATION RESOURCES ======= -->
+
+    <!-- Window -->
+    <Color x:Key="WindowBackground">#FFFFFF</Color>
+    <Color x:Key="WindowForeground">#333333</Color>
+    <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="WindowForegroundBrush" Color="#333333"/>
+
+    <!-- Surface / Cards -->
+    <Color x:Key="SurfaceBackground">#F5F5F5</Color>
+    <Color x:Key="SurfaceBorder">#DDDDDD</Color>
+    <SolidColorBrush x:Key="SurfaceBackgroundBrush" Color="#F5F5F5"/>
+    <SolidColorBrush x:Key="SurfaceBorderBrush" Color="#DDDDDD"/>
+
+    <!-- Accent -->
+    <Color x:Key="AccentColor">#4285F4</Color>
+    <SolidColorBrush x:Key="AccentBrush" Color="#4285F4"/>
+    <SolidColorBrush x:Key="AccentTextBrush" Color="White"/>
+
+    <!-- Text -->
+    <Color x:Key="TextPrimary">#333333</Color>
+    <Color x:Key="TextMuted">#666666</Color>
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#333333"/>
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#666666"/>
+
+    <!-- Danger / Warning -->
+    <SolidColorBrush x:Key="DangerBrush" Color="#E53935"/>
+    <SolidColorBrush x:Key="WarningBrush" Color="#FB8C00"/>
+    <Color x:Key="ErrorText">#CC0000</Color>
+    <SolidColorBrush x:Key="ErrorTextBrush" Color="#CC0000"/>
+
+    <!-- Zebra -->
+    <Color x:Key="ZebraColor">#08000000</Color>
+    <SolidColorBrush x:Key="ZebraBrush" Color="#08000000"/>
+
+    <!-- DataGrid -->
+    <SolidColorBrush x:Key="DataGridLineBrush" Color="#E0E0E0"/>
+    <Color x:Key="DataGridHeaderBackground">#F0F0F0</Color>
+    <SolidColorBrush x:Key="DataGridHeaderBackgroundBrush" Color="#F0F0F0"/>
+
+    <!-- Button -->
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#CCCCCC"/>
+    <Color x:Key="ButtonBackground">#FFFFFF</Color>
+    <Color x:Key="ButtonHoverBackground">#F0F0F0</Color>
+    <Color x:Key="ButtonPressedBackground">#E0E0E0</Color>
+
+    <!-- Timeline -->
+    <Color x:Key="TimelineMarker">#DDDDDD</Color>
+    <Color x:Key="TimelineMinor">#EEEEEE</Color>
+    <Color x:Key="TimelineDaySep">#BBBBBB</Color>
+    <Color x:Key="TimelineNowLine">#CCE53935</Color>
+    <Color x:Key="TimelineSelectFill">#204285F4</Color>
+    <Color x:Key="TimelineSelectOverlay">#504285F4</Color>
+    <Color x:Key="TimelineSelectRect">#804285F4</Color>
+
+    <!-- Controls -->
+    <SolidColorBrush x:Key="SeparatorBrush" Color="#DDDDDD"/>
+
+    <!-- ======= SYSTEM COLORS OVERRIDES ======= -->
+
+    <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey}" Color="#333333"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#F0F0F0"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextBrushKey}" Color="#333333"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlLightBrushKey}" Color="#F5F5F5"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlLightLightBrushKey}" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlDarkBrushKey}" Color="#E0E0E0"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlDarkDarkBrushKey}" Color="#CCCCCC"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#4285F4"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.MenuBrushKey}" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.MenuTextBrushKey}" Color="#333333"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.ActiveBorderBrushKey}" Color="#DDDDDD"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveBorderBrushKey}" Color="#EEEEEE"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.InfoBrushKey}" Color="#FFFFF0"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.InfoTextBrushKey}" Color="#333333"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.GrayTextBrushKey}" Color="#AAAAAA"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.ScrollBarBrushKey}" Color="#F0F0F0"/>
+    <SolidColorBrush x:Key="{x:Static SystemColors.HotTrackBrushKey}" Color="#4285F4"/>
+
+    <!-- ======= FLUENT THEME OVERRIDES (.NET 5+ DEFAULT) ======= -->
+
+    <!-- Fluent TabControl / TabView brushes -->
+    <SolidColorBrush x:Key="TabViewBackground" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TabViewForeground" Color="#333333"/>
+    <SolidColorBrush x:Key="TabViewBorderBrush" Color="#DDDDDD"/>
+    <SolidColorBrush x:Key="TabViewItemHeaderBackground" Color="#F0F0F0"/>
+    <SolidColorBrush x:Key="TabViewItemHeaderBackgroundSelected" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TabViewItemForegroundSelected" Color="#333333"/>
+    <SolidColorBrush x:Key="TabViewSelectedItemBorderBrush" Color="#DDDDDD"/>
+
+    <!-- Fluent ScrollBar brushes -->
+    <SolidColorBrush x:Key="ScrollBarThumbFill" Color="#C0C0C0"/>
+    <SolidColorBrush x:Key="ScrollBarThumbFillPointerOver" Color="#A0A0A0"/>
+    <SolidColorBrush x:Key="ScrollBarThumbFillPressed" Color="#888888"/>
+    <SolidColorBrush x:Key="ScrollBarTrackFill" Color="#F0F0F0"/>
+    <SolidColorBrush x:Key="ScrollBarTrackStroke" Color="#E0E0E0"/>
+    <SolidColorBrush x:Key="ScrollBarTrackFillPointerOver" Color="#E8E8E8"/>
+    <SolidColorBrush x:Key="ScrollBarTrackStrokePointerOver" Color="#D0D0D0"/>
+    <SolidColorBrush x:Key="ScrollBarButtonArrowForeground" Color="#666666"/>
+    <SolidColorBrush x:Key="ScrollBarButtonBackground" Color="Transparent"/>
+
+    <!-- ======= AERO2 FALLBACK BRUSHES ======= -->
+
+    <!-- Aero2 TabItem brushes -->
+    <SolidColorBrush x:Key="TabItem.Static.Background" Color="#F0F0F0"/>
+    <SolidColorBrush x:Key="TabItem.Static.Border" Color="#DDDDDD"/>
+    <SolidColorBrush x:Key="TabItem.MouseOver.Background" Color="#F5F5F5"/>
+    <SolidColorBrush x:Key="TabItem.MouseOver.Border" Color="#DDDDDD"/>
+    <SolidColorBrush x:Key="TabItem.Selected.Background" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TabItem.Selected.Border" Color="#DDDDDD"/>
+
+    <!-- Aero2 ScrollBar brushes -->
+    <SolidColorBrush x:Key="ScrollBar.Static.Background" Color="#F0F0F0"/>
+    <SolidColorBrush x:Key="ScrollBar.Static.Border" Color="#DDDDDD"/>
+    <SolidColorBrush x:Key="ScrollBar.Static.Glyph" Color="#666666"/>
+    <SolidColorBrush x:Key="ScrollBar.Static.Thumb" Color="#C0C0C0"/>
+    <SolidColorBrush x:Key="ScrollBar.MouseOver.Background" Color="#E8E8E8"/>
+    <SolidColorBrush x:Key="ScrollBar.MouseOver.Border" Color="#CCCCCC"/>
+    <SolidColorBrush x:Key="ScrollBar.MouseOver.Glyph" Color="#555555"/>
+    <SolidColorBrush x:Key="ScrollBar.MouseOver.Thumb" Color="#A0A0A0"/>
+    <SolidColorBrush x:Key="ScrollBar.Pressed.Background" Color="#E0E0E0"/>
+    <SolidColorBrush x:Key="ScrollBar.Pressed.Border" Color="#BBBBBB"/>
+    <SolidColorBrush x:Key="ScrollBar.Pressed.Thumb" Color="#888888"/>
+    <SolidColorBrush x:Key="ScrollBar.Pressed.Glyph" Color="#444444"/>
+
+    <!-- Aero2 ScrollBar component sub-styles -->
+    <Style x:Key="ScrollBarButton" TargetType="RepeatButton">
+        <Setter Property="Background" Value="#F0F0F0"/>
+        <Setter Property="BorderBrush" Value="#DDDDDD"/>
+        <Setter Property="Foreground" Value="#666666"/>
+    </Style>
+    <Style x:Key="ScrollBarThumbVertical" TargetType="Thumb">
+        <Setter Property="Background" Value="#C0C0C0"/>
+        <Setter Property="BorderBrush" Value="#CCCCCC"/>
+    </Style>
+    <Style x:Key="ScrollBarThumbHorizontal" TargetType="Thumb">
+        <Setter Property="Background" Value="#C0C0C0"/>
+        <Setter Property="BorderBrush" Value="#CCCCCC"/>
+    </Style>
+
+    <!-- ======= IMPLICIT CONTROL STYLES ======= -->
+
+    <!-- Button -->
+    <Style TargetType="Button">
+        <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="BorderBrush" Value="#CCCCCC"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="#F0F0F0"/>
+            </Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter Property="Background" Value="#E0E0E0"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- TabControl -->
+    <Style TargetType="TabControl">
+        <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="#DDDDDD"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid KeyboardNavigation.TabNavigation="Local">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TabPanel x:Name="HeaderPanel"
+                                  Grid.Row="0"
+                                  Panel.ZIndex="1"
+                                  Margin="0,0,0,-1"
+                                  IsItemsHost="True"
+                                  KeyboardNavigation.TabIndex="1"/>
+                        <Border x:Name="ContentBorder"
+                                Grid.Row="1"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                KeyboardNavigation.TabNavigation="Local"
+                                KeyboardNavigation.DirectionalNavigation="Contained">
+                            <ContentPresenter x:Name="PART_SelectedContentHost"
+                                              ContentSource="SelectedContent"
+                                              Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- TabItem -->
+    <Style TargetType="TabItem">
+        <Setter Property="Background" Value="#F0F0F0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="BorderBrush" Value="#DDDDDD"/>
+        <Setter Property="BorderThickness" Value="1,1,1,0"/>
+        <Setter Property="Padding" Value="12,4"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TabItem">
+                    <Border x:Name="Border"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            Padding="{TemplateBinding Padding}"
+                            CornerRadius="8,8,0,0">
+                        <ContentPresenter x:Name="ContentSite"
+                                          ContentSource="Header"
+                                          HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                          RecognizesAccessKey="True"
+                                          SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="Border" Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
+                            <Setter TargetName="Border" Property="BorderBrush" Value="#DDDDDD"/>
+                            <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Border" Property="Background" Value="#F5F5F5"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Border" Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ScrollViewer / ScrollBar -->
+    <Style TargetType="ScrollBar">
+        <Setter Property="Background" Value="#F0F0F0"/>
+        <Setter Property="Foreground" Value="#C0C0C0"/>
+    </Style>
+
+    <!-- ContextMenu -->
+    <Style TargetType="ContextMenu">
+        <Setter Property="Background" Value="#FFFFFF"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="BorderBrush" Value="#CCCCCC"/>
+        <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+
+    <!-- MenuItem -->
+    <Style TargetType="MenuItem">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Style.Triggers>
+            <Trigger Property="IsHighlighted" Value="True">
+                <Setter Property="Background" Value="#E8F0FE"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- CheckBox -->
+    <Style TargetType="CheckBox">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
+
+    <!-- TextBox -->
+    <Style TargetType="TextBox">
+        <Setter Property="Background" Value="#FFFFFF"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="BorderBrush" Value="#CCCCCC"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
+
+    <!-- DatePicker -->
+    <Style TargetType="DatePicker">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="BorderBrush" Value="#CCCCCC"/>
+    </Style>
+    <Style TargetType="DatePickerTextBox">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="BorderBrush" Value="#CCCCCC"/>
+    </Style>
+
+    <!-- DataGrid -->
+    <Style TargetType="DataGrid">
+        <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}"/>
+        <Setter Property="BorderBrush" Value="#DDDDDD"/>
+        <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+    </Style>
+
+    <Style TargetType="DataGridColumnHeader">
+        <Setter Property="Background" Value="#F0F0F0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="BorderBrush" Value="#E0E0E0"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+    </Style>
+
+    <Style TargetType="DataGridCell">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Style.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+                <Setter Property="Background" Value="#4285F4"/>
+                <Setter Property="Foreground" Value="White"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Separator -->
+    <Style TargetType="Separator">
+        <Setter Property="Background" Value="#DDDDDD"/>
+    </Style>
+
+    <!-- ToolTip -->
+    <Style TargetType="ToolTip">
+        <Setter Property="Background" Value="#FFFFF0"/>
+        <Setter Property="Foreground" Value="#333333"/>
+        <Setter Property="BorderBrush" Value="#CCCCCC"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="HasDropShadow" Value="True"/>
+    </Style>
+
+    <!-- ToolBar Separator (used in MainWindow toolbar) -->
+    <Style x:Key="{x:Static ToolBar.SeparatorStyleKey}" TargetType="Separator">
+        <Setter Property="Background" Value="#DDDDDD"/>
+    </Style>
+</ResourceDictionary>

@@ -13,11 +13,15 @@ public class SettingsViewModel : INotifyPropertyChanged
     private readonly int _originalPollIntervalMs;
     private readonly int _originalIdleThresholdMs;
     private readonly bool _originalAutoStartup;
+    private readonly bool _originalUseDarkTheme;
+    private readonly int _originalRetentionDays;
 
     private bool _autoStartup;
     private string _httpPort;
     private string _pollIntervalMs;
     private string _idleThresholdMs;
+    private bool _useDarkTheme;
+    private string _retentionDays;
     private string? _errorMessage;
 
     public bool AutoStartup
@@ -27,6 +31,28 @@ public class SettingsViewModel : INotifyPropertyChanged
         {
             if (_autoStartup == value) return;
             _autoStartup = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool UseDarkTheme
+    {
+        get => _useDarkTheme;
+        set
+        {
+            if (_useDarkTheme == value) return;
+            _useDarkTheme = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public string RetentionDays
+    {
+        get => _retentionDays;
+        set
+        {
+            if (_retentionDays == value) return;
+            _retentionDays = value;
             OnPropertyChanged();
         }
     }
@@ -93,11 +119,15 @@ public class SettingsViewModel : INotifyPropertyChanged
         _originalPollIntervalMs = settings.PollIntervalMs;
         _originalIdleThresholdMs = settings.IdleThresholdMs;
         _originalAutoStartup = settings.AutoStartup;
+        _originalUseDarkTheme = settings.UseDarkTheme;
+        _originalRetentionDays = settings.RetentionDays;
 
         _autoStartup = settings.AutoStartup;
+        _useDarkTheme = settings.UseDarkTheme;
         _httpPort = settings.HttpPort.ToString();
         _pollIntervalMs = settings.PollIntervalMs.ToString();
         _idleThresholdMs = settings.IdleThresholdMs.ToString();
+        _retentionDays = settings.RetentionDays.ToString();
         SaveCommand = new RelayCommand(Save);
         CancelCommand = new RelayCommand(() => RequestClose?.Invoke());
     }
@@ -124,19 +154,29 @@ public class SettingsViewModel : INotifyPropertyChanged
             return;
         }
 
+        if (!int.TryParse(_retentionDays, out var retention) || retention < 0)
+        {
+            ErrorMessage = "Retention Days must be 0 (disabled) or a positive number.";
+            return;
+        }
+
         HasChanges = port != _originalHttpPort ||
                      poll != _originalPollIntervalMs ||
                      idle != _originalIdleThresholdMs ||
-                     _autoStartup != _originalAutoStartup;
+                     _autoStartup != _originalAutoStartup ||
+                     _useDarkTheme != _originalUseDarkTheme ||
+                     retention != _originalRetentionDays;
 
         RestartRequired = port != _originalHttpPort ||
                           poll != _originalPollIntervalMs ||
                           idle != _originalIdleThresholdMs;
 
         _settings.AutoStartup = _autoStartup;
+        _settings.UseDarkTheme = _useDarkTheme;
         _settings.HttpPort = port;
         _settings.PollIntervalMs = poll;
         _settings.IdleThresholdMs = idle;
+        _settings.RetentionDays = retention;
 
         if (_autoStartup)
         {
@@ -149,9 +189,14 @@ public class SettingsViewModel : INotifyPropertyChanged
             AutoStartupService.Disable();
         }
 
+        if (_useDarkTheme != _originalUseDarkTheme)
+        {
+            ThemeManager.SetTheme(_useDarkTheme);
+        }
+
         if (HasChanges)
             SettingsManager.Save(_settings);
-        LogWriter.Write("[Settings] Saved: AutoStartup=" + _autoStartup + ", Port=" + _settings.HttpPort + ", Poll=" + _settings.PollIntervalMs + ", Idle=" + _settings.IdleThresholdMs);
+        LogWriter.Write("[Settings] Saved: AutoStartup=" + _autoStartup + ", Dark=" + _useDarkTheme + ", Retention=" + retention + ", Port=" + _settings.HttpPort + ", Poll=" + _settings.PollIntervalMs + ", Idle=" + _settings.IdleThresholdMs);
         RequestClose?.Invoke();
     }
 

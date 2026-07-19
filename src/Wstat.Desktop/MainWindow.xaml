@@ -5,7 +5,9 @@
         Title="wstat — Screen Time Tracker"
         Height="550" Width="800"
         MinWidth="600" MinHeight="400"
-        WindowStartupLocation="CenterScreen">
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource WindowForegroundBrush}">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
         <Style TargetType="Button" x:Key="FilterButtonBase">
@@ -14,37 +16,37 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#333333"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
         </Style>
         <Style TargetType="Button" x:Key="TodayButton" BasedOn="{StaticResource FilterButtonBase}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsTodaySelected}" Value="True">
-                    <Setter Property="Background" Value="#4285F4"/>
-                    <Setter Property="Foreground" Value="White"/>
+                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
         <Style TargetType="Button" x:Key="YesterdayButton" BasedOn="{StaticResource FilterButtonBase}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsYesterdaySelected}" Value="True">
-                    <Setter Property="Background" Value="#4285F4"/>
-                    <Setter Property="Foreground" Value="White"/>
+                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
         <Style TargetType="Button" x:Key="Last7Button" BasedOn="{StaticResource FilterButtonBase}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsLast7DaysSelected}" Value="True">
-                    <Setter Property="Background" Value="#4285F4"/>
-                    <Setter Property="Foreground" Value="White"/>
+                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
         <Style TargetType="Button" x:Key="Last30Button" BasedOn="{StaticResource FilterButtonBase}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsLast30DaysSelected}" Value="True">
-                    <Setter Property="Background" Value="#4285F4"/>
-                    <Setter Property="Foreground" Value="White"/>
+                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -56,6 +58,8 @@
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="RowHeight" Value="28"/>
             <Setter Property="Margin" Value="0,4,0,0"/>
+            <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}"/>
         </Style>
     </Window.Resources>
 
@@ -91,11 +95,11 @@
             <Button Content="Clear All" Padding="10,4" Margin="2" Cursor="Hand"
                     Command="{Binding ClearDayCommand}"
                     Visibility="{Binding IsSpecificSelected, Converter={StaticResource BoolToVis}}"
-                    Background="#E53935" Foreground="White"/>
+                    Background="{DynamicResource DangerBrush}" Foreground="White"/>
             <Button Content="Clear Bad" Padding="10,4" Margin="2" Cursor="Hand"
                     Command="{Binding ClearProblematicCommand}"
                     Visibility="{Binding IsSpecificSelected, Converter={StaticResource BoolToVis}}"
-                    Background="#FB8C00" Foreground="White"/>
+                    Background="{DynamicResource WarningBrush}" Foreground="White"/>
             <Separator Style="{StaticResource {x:Static ToolBar.SeparatorStyleKey}}" Margin="8,2"/>
             <Button Content="⚙" Padding="8,4" Margin="2" Cursor="Hand"
                     FontSize="16"
@@ -153,16 +157,10 @@
                     </ScrollViewer>
                     <GridSplitter Grid.Column="0" Width="5" ResizeDirection="Columns"
                                   HorizontalAlignment="Right" Background="Transparent"/>
-                    <Popup x:Name="timelinePopup" Placement="Mouse" IsOpen="False"
-                           AllowsTransparency="True" PopupAnimation="Fade">
-                        <Border Background="#F0FFFFF0" BorderBrush="#666666" BorderThickness="1"
-                                Padding="8,5" CornerRadius="4" MaxWidth="400">
-                            <TextBlock x:Name="timelinePopupText" FontSize="12"
-                                       TextWrapping="Wrap" />
-                        </Border>
-                    </Popup>
                     <Border Grid.Row="1" Grid.ColumnSpan="2"
-                            Background="#F5F5F5" BorderBrush="#DDD" BorderThickness="0,1,0,0"
+                            Background="{DynamicResource SurfaceBackgroundBrush}"
+                            BorderBrush="{DynamicResource SurfaceBorderBrush}"
+                            BorderThickness="0,1,0,0"
                             Padding="8,4" Visibility="Collapsed" x:Name="selectionInfoBar">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -171,21 +169,29 @@
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock x:Name="selectionCountText" FontSize="11"
-                                       VerticalAlignment="Center" Foreground="#555"/>
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
                             <TextBlock Grid.Column="1" FontSize="11"
-                                       VerticalAlignment="Center" Foreground="#555"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextMutedBrush}"
                                        TextAlignment="Center">
                                 <Run x:Name="selectionTotalTimeLabel" Text="Total: "/>
-                                <Run x:Name="selectionTotalTimeValue" Foreground="#333" FontWeight="SemiBold"/>
+                                <Run x:Name="selectionTotalTimeValue"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     FontWeight="SemiBold"/>
                                 <Run Text="  |  "/>
                                 <Run x:Name="selectionActiveTimeLabel" Text="Active: "/>
-                                <Run x:Name="selectionActiveTimeValue" Foreground="#333" FontWeight="SemiBold"/>
+                                <Run x:Name="selectionActiveTimeValue"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     FontWeight="SemiBold"/>
                             </TextBlock>
                             <Button Grid.Column="1" HorizontalAlignment="Right"
                                     x:Name="clearSelectionButton"
                                     Content="✕" FontSize="11" Padding="4,1"
-                                    BorderThickness="1" BorderBrush="#CCC"
-                                    Background="Transparent" Foreground="#888"
+                                    BorderThickness="1"
+                                    BorderBrush="{DynamicResource ButtonBorderBrush}"
+                                    Background="Transparent"
+                                    Foreground="{DynamicResource TextMutedBrush}"
                                     ToolTip="Clear selection"
                                     Cursor="Hand" Click="ClearSelection_Click"/>
                         </Grid>

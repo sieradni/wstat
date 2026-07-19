@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -15,17 +16,21 @@ public class TimelineLabelsControl : Canvas
     private const double LabelWidth = 140;
 
     private static readonly Typeface _typeface = new("Segoe UI");
-    private static readonly MediaBrush _textBrush;
-    private static readonly MediaBrush _zebraBrush;
-
-    static TimelineLabelsControl()
-    {
-        _textBrush = BrushCache.Get(MediaColor.FromRgb(0x33, 0x33, 0x33));
-        _zebraBrush = BrushCache.Get(MediaColor.FromArgb(0x08, 0x00, 0x00, 0x00));
-    }
 
     private List<Models.TimelineEntry> _entries = [];
     private List<IGrouping<string, Models.TimelineEntry>> _groups = [];
+    private int _hoveredRow = -1;
+
+    public TimelineLabelsControl()
+    {
+        ToolTipService.SetInitialShowDelay(this, 200);
+        ToolTipService.SetShowDuration(this, 30000);
+
+        ThemeManager.ThemeChanged += () =>
+        {
+            if (IsVisible) InvalidateVisual();
+        };
+    }
 
     public void Render(List<Models.TimelineEntry> entries)
     {
@@ -51,6 +56,9 @@ public class TimelineLabelsControl : Canvas
 
     private void RenderCore(DrawingContext dc)
     {
+        var textBrush = ThemeManager.GetBrush("TextPrimaryBrush");
+        var zebraBrush = ThemeManager.GetBrush("ZebraBrush");
+
         var row = 0;
         foreach (var group in _groups)
         {
@@ -58,16 +66,16 @@ public class TimelineLabelsControl : Canvas
 
             if (row % 2 == 1)
             {
-                dc.DrawRectangle(_zebraBrush,
+                dc.DrawRectangle(zebraBrush,
                     null, new System.Windows.Rect(0, y, LabelWidth, RowHeight));
             }
 
-            DrawAppLabel(dc, group.Key, y, group.ToList());
+            DrawAppLabel(dc, group.Key, y, group.ToList(), textBrush);
             row++;
         }
     }
 
-    private void DrawAppLabel(DrawingContext dc, string appName, double y, List<Models.TimelineEntry> groupEntries)
+    private void DrawAppLabel(DrawingContext dc, string appName, double y, List<Models.TimelineEntry> groupEntries, MediaBrush textBrush)
     {
         var name = appName;
         var textX = 4.0;
@@ -85,9 +93,47 @@ public class TimelineLabelsControl : Canvas
         var availableWidth = LabelWidth - textX - 4;
         if (availableWidth <= 0) return;
 
-        var ft = TextHelper.BuildTruncatedText(name, availableWidth, _typeface, 11, _textBrush, 1.25);
+        var ft = TextHelper.BuildTruncatedText(name, availableWidth, _typeface, 11, textBrush, 1.25);
         var textY = y + (RowHeight - ft.Height) / 2;
 
         dc.DrawText(ft, new System.Windows.Point(textX, textY));
+    }
+
+    protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var pos = e.GetPosition(this);
+        var row = GetRowAt(pos);
+
+        if (row != _hoveredRow)
+        {
+            _hoveredRow = row;
+            if (row >= 0 && row < _groups.Count)
+            {
+                var key = _groups[row].Key;
+                var name = Path.GetFileNameWithoutExtension(key);
+                if (string.IsNullOrEmpty(name)) name = key;
+                ToolTip = name;
+            }
+            else
+            {
+                ToolTip = null;
+            }
+        }
+    }
+
+    protected override void OnMouseLeave(System.Windows.Input.MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _hoveredRow = -1;
+        ToolTip = null;
+    }
+
+    private int GetRowAt(System.Windows.Point pos)
+    {
+        if (pos.Y < TopMargin) return -1;
+        var row = (int)((pos.Y - TopMargin) / RowHeight);
+        if (row < 0 || row >= _groups.Count) return -1;
+        return row;
     }
 }

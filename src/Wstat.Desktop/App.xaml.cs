@@ -1,27 +1,18 @@
-using System.IO;
-using System.Threading;
 using System.Windows;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Win32;
 using Wstat.Desktop.Common;
-using Wstat.Desktop.Models;
 using Wstat.Desktop.Native;
 using Wstat.Desktop.Services;
-using Wstat.Desktop.ViewModels;
-using Wstat.Desktop.Views;
 
 namespace Wstat.Desktop;
 
 public partial class App : System.Windows.Application
 {
     private static Mutex? _instanceMutex;
-    internal static ServiceProvider? ServiceProvider { get; private set; }
-    private ServiceProvider? _serviceProvider;
-    private IWindowTrackerService? _tracker;
-    private ILocalHttpServer? _httpServer;
+    internal static CompositionRoot? Root { get; private set; }
     private MainWindow? _mainWindow;
     private TrayService? _trayService;
-    private DashboardViewModel? _viewModel;
+    private bool _quitRequested;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -62,49 +53,44 @@ public partial class App : System.Windows.Application
         SystemEvents.PowerModeChanged += OnPowerModeChanged;
         SystemEvents.SessionEnded += OnSessionEnded;
 
-        var settings = SettingsManager.Load();
+        Root = CompositionRoot.Build();
 
-        if (settings.AutoStartup)
+        if (Root.Settings.AutoStartup)
         {
             var exePath = Environment.ProcessPath;
             if (!string.IsNullOrEmpty(exePath))
                 AutoStartupService.Enable(exePath);
         }
 
-        var services = new ServiceCollection();
-        services.AddSingleton(settings);
-        services.AddSingleton<IClock, SystemClock>();
-        services.AddSingleton<IWin32Api, Win32ApiService>();
-        services.AddSingleton<IDatabaseService, DatabaseService>();
-        services.AddSingleton<IWindowTrackerService, WindowTrackerService>();
-        services.AddSingleton<ILocalHttpServer, LocalHttpServer>();
-        services.AddSingleton<IIconService, IconService>();
-        services.AddSingleton<DashboardViewModel>();
-        _serviceProvider = services.BuildServiceProvider();
-        ServiceProvider = _serviceProvider;
-
-        _tracker = _serviceProvider.GetRequiredService<IWindowTrackerService>();
-        _httpServer = _serviceProvider.GetRequiredService<ILocalHttpServer>();
-        _viewModel = _serviceProvider.GetRequiredService<DashboardViewModel>();
-
-        _tracker.Start();
-        _httpServer.Start();
-
-        if (!_httpServer.IsRunning)
+        if (Root.Settings.UseDarkTheme)
         {
-            LogWriter.Write("[App] HTTP server failed to start on port " + settings.HttpPort);
+            ThemeManager.SetTheme(true);
         }
 
-        _mainWindow = new MainWindow(_viewModel);
+        Root.StartServices();
 
-        _tracker.RecordUpdated += _ =>
+        _mainWindow = Root.CreateMainWindow();
+
+        Root.Tracker.RecordUpdated += _ =>
         {
-            Dispatcher.Invoke(() => _viewModel?.RefreshSummary());
+            Dispatcher.Invoke(() => Root?.ViewModel?.RefreshSummary());
         };
 
         _trayService = new TrayService(_mainWindow, ShowMainWindow, ShowSettingsWindow, QuitApp);
+        ThemeManager.ThemeChanged += OnThemeChanged;
 
         _mainWindow.Show();
+    }
+
+    private void OnThemeChanged()
+    {
+        if (_mainWindow != null)
+        {
+            var bg = ThemeManager.GetBrush("WindowBackgroundBrush");
+            var fg = ThemeManager.GetBrush("WindowForegroundBrush");
+            _mainWindow.Background = bg;
+            _mainWindow.Foreground = fg;
+        }
     }
 
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
@@ -113,7 +99,7 @@ public partial class App : System.Windows.Application
         {
             case PowerModes.Suspend:
                 LogWriter.Write("[App] System suspend detected");
-                _tracker?.ForceCloseCurrentRecord();
+                Root?.Tracker?.ForceCloseCurrentRecord();
                 break;
             case PowerModes.Resume:
                 LogWriter.Write("[App] System resume detected");
@@ -124,7 +110,7 @@ public partial class App : System.Windows.Application
     private void OnSessionEnded(object sender, SessionEndedEventArgs e)
     {
         LogWriter.Write("[App] Session ended (shutdown/logoff): " + e.Reason);
-        _tracker?.ForceCloseCurrentRecord();
+        Root?.Tracker?.ForceCloseCurrentRecord();
     }
 
     private void ShowMainWindow()
@@ -138,21 +124,24 @@ public partial class App : System.Windows.Application
     private void ShowSettingsWindow()
     {
         ShowMainWindow();
-        _viewModel?.ShowSettingsCommand?.Execute(null);
+        Root?.ViewModel?.ShowSettingsCommand?.Execute(null);
     }
 
     private void QuitApp()
     {
+        _quitRequested = true;
         _trayService?.Dispose();
-        _tracker?.Stop();
-        _httpServer?.Stop();
+        Root?.Dispose();
         Current.Shutdown();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _trayService?.Dispose();
-        _serviceProvider?.Dispose();
+        if (!_quitRequested)
+        {
+            _trayService?.Dispose();
+            Root?.Dispose();
+        }
         LogWriter.Shutdown();
         if (_instanceMutex != null)
         {

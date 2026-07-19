@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -19,40 +20,6 @@ public class TimelineControl : Canvas
     private const double DragThreshold = 4;
 
     private static readonly Typeface _typeface = new("Segoe UI");
-    private static readonly MediaPen _markerPen;
-    private static readonly MediaPen _minorPen;
-    private static readonly MediaPen _daySepPen;
-    private static readonly MediaPen _nowLinePen;
-    private static readonly MediaPen _selectRectPen;
-    private static readonly MediaBrush _textBrush;
-    private static readonly MediaBrush _zebraBrush;
-    private static readonly MediaBrush _selectFillBrush;
-    private static readonly MediaBrush _selectOverlayBrush;
-
-    static TimelineControl()
-    {
-        _markerPen = new MediaPen(BrushCache.Get(MediaColor.FromRgb(0xDD, 0xDD, 0xDD)), 0.5);
-        _markerPen.Freeze();
-
-        _minorPen = new MediaPen(BrushCache.Get(MediaColor.FromRgb(0xEE, 0xEE, 0xEE)), 0.5);
-        _minorPen.Freeze();
-
-        _daySepPen = new MediaPen(BrushCache.Get(MediaColor.FromRgb(0xBB, 0xBB, 0xBB)), 1);
-        _daySepPen.Freeze();
-
-        _nowLinePen = new MediaPen(BrushCache.Get(MediaColor.FromArgb(0xCC, 0xE5, 0x39, 0x35)), 1.5);
-        _nowLinePen.Freeze();
-
-        _textBrush = BrushCache.Get(MediaColor.FromRgb(0x66, 0x66, 0x66));
-        _zebraBrush = BrushCache.Get(MediaColor.FromArgb(0x08, 0x00, 0x00, 0x00));
-
-        _selectFillBrush = BrushCache.Get(MediaColor.FromArgb(0x20, 0x42, 0x85, 0xF4));
-        _selectOverlayBrush = BrushCache.Get(MediaColor.FromArgb(0x50, 0x42, 0x85, 0xF4));
-
-        var selectPen = new MediaPen(BrushCache.Get(MediaColor.FromArgb(0x80, 0x42, 0x85, 0xF4)), 1);
-        selectPen.Freeze();
-        _selectRectPen = selectPen;
-    }
 
     private List<Models.TimelineEntry> _entries = [];
     private List<IGrouping<string, Models.TimelineEntry>> _groups = [];
@@ -66,6 +33,9 @@ public class TimelineControl : Canvas
     private System.Windows.Point _dragStartPoint;
     private System.Windows.Point _dragEndPoint;
     private bool _hasMovedPastThreshold;
+
+    private bool _tooltipShowing;
+    private string? _lastTooltipText;
 
     public bool IsDragging => _isDragging;
 
@@ -118,9 +88,16 @@ public class TimelineControl : Canvas
     public TimelineControl()
     {
         Background = System.Windows.Media.Brushes.Transparent;
-        ToolTipService.SetInitialShowDelay(this, 0);
-        ToolTipService.SetShowDuration(this, 30000);
         Focusable = true;
+
+        ThemeManager.ThemeChanged += () =>
+        {
+            if (IsVisible)
+            {
+                InvalidateVisual();
+                InvalidateMeasure();
+            }
+        };
     }
 
     public double HourWidth
@@ -157,6 +134,8 @@ public class TimelineControl : Canvas
         }
 
         ToolTip = null;
+        _lastTooltipText = null;
+        _tooltipShowing = false;
         _selectedEntries.Clear();
         InvalidateVisual();
         InvalidateMeasure();
@@ -195,10 +174,28 @@ public class TimelineControl : Canvas
 
         var labelCache = new Dictionary<string, FormattedText>();
 
-        DrawBackground(dc, _groups.Count);
-        DrawDaySeparators(dc, hourPx, totalHoursNum, labelCache);
-        DrawHourMarkers(dc, hourPx, totalHoursNum, labelCache);
-        DrawNowLine(dc, hourPx);
+        var markerPen = new MediaPen(ThemeManager.GetBrush("TimelineMarker"), 0.5);
+        markerPen.Freeze();
+
+        var minorPen = new MediaPen(ThemeManager.GetBrush("TimelineMinor"), 0.5);
+        minorPen.Freeze();
+
+        var daySepPen = new MediaPen(ThemeManager.GetBrush("TimelineDaySep"), 1);
+        daySepPen.Freeze();
+
+        var nowLinePen = new MediaPen(ThemeManager.GetBrush("TimelineNowLine"), 1.5);
+        nowLinePen.Freeze();
+
+        var textBrush = ThemeManager.GetBrush("TextMutedBrush");
+        var zebraBrush = ThemeManager.GetBrush("ZebraBrush");
+
+        var selectOverlayColor = ThemeManager.GetColor("TimelineSelectOverlay");
+        var selectOverlayBrush = BrushCache.Get(selectOverlayColor);
+
+        DrawBackground(dc, _groups.Count, zebraBrush);
+        DrawDaySeparators(dc, hourPx, totalHoursNum, labelCache, daySepPen, textBrush);
+        DrawHourMarkers(dc, hourPx, totalHoursNum, labelCache, markerPen, minorPen, textBrush);
+        DrawNowLine(dc, hourPx, nowLinePen);
 
         _entryRects.Clear();
         var row = 0;
@@ -228,7 +225,7 @@ public class TimelineControl : Canvas
 
                 if (_selectedEntries.Contains(entry))
                 {
-                    dc.DrawRectangle(_selectOverlayBrush, null, barRect);
+                    dc.DrawRectangle(selectOverlayBrush, null, barRect);
                 }
 
                 if (width > 20)
@@ -253,7 +250,13 @@ public class TimelineControl : Canvas
 
         if (w < 1 && h < 1) return;
 
-        dc.DrawRectangle(_selectFillBrush, _selectRectPen, new System.Windows.Rect(x, y, w, h));
+        var selectFillColor = ThemeManager.GetColor("TimelineSelectFill");
+        var selectRectColor = ThemeManager.GetColor("TimelineSelectRect");
+        var fillBrush = BrushCache.Get(selectFillColor);
+        var rectPen = new MediaPen(BrushCache.Get(selectRectColor), 1);
+        rectPen.Freeze();
+
+        dc.DrawRectangle(fillBrush, rectPen, new System.Windows.Rect(x, y, w, h));
     }
 
     protected override void OnMouseLeftButtonDown(System.Windows.Input.MouseButtonEventArgs e)
@@ -301,7 +304,12 @@ public class TimelineControl : Canvas
     protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (!_isDragging) return;
+
+        if (!_isDragging)
+        {
+            UpdateTooltip(e);
+            return;
+        }
 
         var pos = e.GetPosition(this);
         _dragEndPoint = pos;
@@ -349,6 +357,60 @@ public class TimelineControl : Canvas
         }
     }
 
+    protected override void OnMouseLeave(System.Windows.Input.MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        ToolTip = null;
+        _lastTooltipText = null;
+        _tooltipShowing = false;
+    }
+
+    private void UpdateTooltip(System.Windows.Input.MouseEventArgs e)
+    {
+        var pos = e.GetPosition(this);
+
+        if (pos.X < 0 || pos.X >= ActualWidth ||
+            pos.Y < 32 || pos.Y < 0)
+        {
+            if (_tooltipShowing)
+            {
+                ToolTip = null;
+                _lastTooltipText = null;
+                _tooltipShowing = false;
+            }
+            return;
+        }
+
+        var entry = GetEntryAt(pos);
+        if (entry != null)
+        {
+            var endStr = entry.EndTime == DateTime.MinValue ? "now" : entry.EndTime.ToString("HH:mm");
+            var range = $"{entry.StartTime:HH:mm} - {endStr}";
+            var dur = entry.DurationSeconds >= 3600
+                ? $"{entry.DurationSeconds / 3600}h {(entry.DurationSeconds % 3600) / 60}m"
+                : $"{entry.DurationSeconds / 60}m {entry.DurationSeconds % 60}s";
+            var name = Path.GetFileNameWithoutExtension(entry.AppName);
+            if (string.IsNullOrEmpty(name)) name = entry.AppName;
+
+            var text = $"{name}\n{entry.WindowTitle}\n{range}  ({dur})";
+            if (text != _lastTooltipText)
+            {
+                _lastTooltipText = text;
+                ToolTip = text;
+                _tooltipShowing = true;
+            }
+        }
+        else
+        {
+            if (_tooltipShowing)
+            {
+                ToolTip = null;
+                _lastTooltipText = null;
+                _tooltipShowing = false;
+            }
+        }
+    }
+
     private void UpdateRubberBandSelection()
     {
         var x = Math.Min(_dragStartPoint.X, _dragEndPoint.X);
@@ -379,20 +441,21 @@ public class TimelineControl : Canvas
         SelectionChanged?.Invoke();
     }
 
-    private void DrawBackground(DrawingContext dc, int rowCount)
+    private void DrawBackground(DrawingContext dc, int rowCount, MediaBrush zebraBrush)
     {
         for (int i = 0; i < rowCount; i++)
         {
             if (i % 2 == 1)
             {
                 var y = TopMargin + i * RowHeight;
-                dc.DrawRectangle(_zebraBrush,
+                dc.DrawRectangle(zebraBrush,
                     null, new System.Windows.Rect(0, y, 50000, RowHeight));
             }
         }
     }
 
-    private void DrawDaySeparators(DrawingContext dc, double hourPx, double totalHoursNum, Dictionary<string, FormattedText> cache)
+    private void DrawDaySeparators(DrawingContext dc, double hourPx, double totalHoursNum,
+        Dictionary<string, FormattedText> cache, MediaPen daySepPen, MediaBrush textBrush)
     {
         if (_totalHours <= 24) return;
 
@@ -405,7 +468,7 @@ public class TimelineControl : Canvas
         for (var h = firstMidnight; h < _totalHours; h += 24)
         {
             var x = h * hourPx;
-            dc.DrawLine(_daySepPen, new System.Windows.Point(x, TopMargin - 4), new System.Windows.Point(x, bottom));
+            dc.DrawLine(daySepPen, new System.Windows.Point(x, TopMargin - 4), new System.Windows.Point(x, bottom));
 
             var dayDate = _overallStart.Date.AddDays(dayIndex);
             var key = "_day_" + dayDate.ToString("yyyyMMdd");
@@ -413,7 +476,7 @@ public class TimelineControl : Canvas
             {
                 var label = dayDate.ToString("ddd M/d");
                 ft = new FormattedText(label, CultureInfo.CurrentCulture,
-                    System.Windows.FlowDirection.LeftToRight, _typeface, 9, _textBrush, 1.25);
+                    System.Windows.FlowDirection.LeftToRight, _typeface, 9, textBrush, 1.25);
                 cache[key] = ft;
             }
             dc.DrawText(ft, new System.Windows.Point(x + 3, TopMargin - 16));
@@ -422,7 +485,8 @@ public class TimelineControl : Canvas
         }
     }
 
-    private void DrawHourMarkers(DrawingContext dc, double hourPx, double totalHoursNum, Dictionary<string, FormattedText> cache)
+    private void DrawHourMarkers(DrawingContext dc, double hourPx, double totalHoursNum,
+        Dictionary<string, FormattedText> cache, MediaPen markerPen, MediaPen minorPen, MediaBrush textBrush)
     {
         var bottom = ActualHeight > 0 ? ActualHeight : TopMargin + 8;
 
@@ -458,7 +522,7 @@ public class TimelineControl : Canvas
                 if (Math.Abs(mRounded % majorInterval) < 0.01) continue;
 
                 var mx = mRounded * hourPx;
-                dc.DrawLine(_minorPen, new System.Windows.Point(mx, TopMargin - 4), new System.Windows.Point(mx, bottom));
+                dc.DrawLine(minorPen, new System.Windows.Point(mx, TopMargin - 4), new System.Windows.Point(mx, bottom));
             }
         }
 
@@ -466,7 +530,7 @@ public class TimelineControl : Canvas
         {
             var hRounded = Math.Round(h / majorInterval) * majorInterval;
             var x = hRounded * hourPx;
-            dc.DrawLine(_markerPen, new System.Windows.Point(x, TopMargin - 4), new System.Windows.Point(x, bottom));
+            dc.DrawLine(markerPen, new System.Windows.Point(x, TopMargin - 4), new System.Windows.Point(x, bottom));
 
             var totalHoursInt = (int)Math.Round(hRounded);
 
@@ -496,7 +560,7 @@ public class TimelineControl : Canvas
                 }
 
                 ft = new FormattedText(label, CultureInfo.CurrentCulture,
-                    System.Windows.FlowDirection.LeftToRight, _typeface, 10, _textBrush, 1.25);
+                    System.Windows.FlowDirection.LeftToRight, _typeface, 10, textBrush, 1.25);
                 cache[key] = ft;
             }
 
@@ -504,7 +568,7 @@ public class TimelineControl : Canvas
         }
     }
 
-    private void DrawNowLine(DrawingContext dc, double hourPx)
+    private void DrawNowLine(DrawingContext dc, double hourPx, MediaPen nowLinePen)
     {
         var now = DateTime.Now;
         if (now < _overallStart || now > _overallStart + TimeSpan.FromHours(_totalHours)) return;
@@ -516,7 +580,7 @@ public class TimelineControl : Canvas
         if (x > totalHoursNum * hourPx) return;
 
         var bottom = ActualHeight > 0 ? ActualHeight : TopMargin + 8;
-        dc.DrawLine(_nowLinePen, new System.Windows.Point(x, TopMargin - 4), new System.Windows.Point(x, bottom));
+        dc.DrawLine(nowLinePen, new System.Windows.Point(x, TopMargin - 4), new System.Windows.Point(x, bottom));
     }
 
     private static void DrawWindowTitle(DrawingContext dc, Models.TimelineEntry entry, double left, double barY, double barWidth)

@@ -18,21 +18,22 @@ public class AppsBarControl : Canvas
     private const double RightMargin = 80;
 
     private static readonly WMedia.Typeface _typeface = new("Segoe UI");
-    private static readonly WMedia.Brush _barBrush;
-    private static readonly WMedia.Brush _textBrush;
-    private static readonly WMedia.Brush _valueBrush;
-    private static readonly WMedia.Brush _zebraBrush;
-
-    static AppsBarControl()
-    {
-        _barBrush = BrushCache.Get(WMedia.Color.FromRgb(0x42, 0x85, 0xF4));
-        _textBrush = BrushCache.Get(WMedia.Color.FromRgb(0x33, 0x33, 0x33));
-        _valueBrush = BrushCache.Get(WMedia.Color.FromRgb(0x66, 0x66, 0x66));
-        _zebraBrush = BrushCache.Get(WMedia.Color.FromArgb(0x08, 0x00, 0x00, 0x00));
-    }
 
     private List<Models.AppSummary> _apps = [];
     private long _maxSeconds = 1;
+    private int _hoveredIndex = -1;
+
+    public AppsBarControl()
+    {
+        Background = System.Windows.Media.Brushes.Transparent;
+        ToolTipService.SetInitialShowDelay(this, 200);
+        ToolTipService.SetShowDuration(this, 30000);
+
+        ThemeManager.ThemeChanged += () =>
+        {
+            if (IsVisible) InvalidateVisual();
+        };
+    }
 
     public void Render(List<Models.AppSummary> apps)
     {
@@ -59,13 +60,18 @@ public class AppsBarControl : Canvas
         var nameAreaWidth = ActualWidth * NameAreaRatio;
         var barAreaWidth = Math.Max(ActualWidth - IconArea - nameAreaWidth - RightMargin, 40);
 
+        var barBrush = ThemeManager.GetBrush("AccentBrush");
+        var textBrush = ThemeManager.GetBrush("TextPrimaryBrush");
+        var valueBrush = ThemeManager.GetBrush("TextMutedBrush");
+        var zebraBrush = ThemeManager.GetBrush("ZebraBrush");
+
         for (int i = 0; i < _apps.Count; i++)
         {
             var app = _apps[i];
             var y = 4 + i * RowHeight;
 
             if (i % 2 == 1)
-                dc.DrawRectangle(_zebraBrush, null, new Rect(0, y, ActualWidth, RowHeight));
+                dc.DrawRectangle(zebraBrush, null, new Rect(0, y, ActualWidth, RowHeight));
 
             var iconY = y + (RowHeight - IconSize) / 2;
             if (app.Icon != null)
@@ -74,7 +80,7 @@ public class AppsBarControl : Canvas
             var name = Path.GetFileNameWithoutExtension(app.AppName);
             if (string.IsNullOrEmpty(name)) name = app.AppName;
 
-            var labelFt = TextHelper.BuildTruncatedText(name, nameAreaWidth - 4, _typeface, 11, _textBrush, 1.25);
+            var labelFt = TextHelper.BuildTruncatedText(name, nameAreaWidth - 4, _typeface, 11, textBrush, 1.25);
             dc.DrawText(labelFt, new System.Windows.Point(IconArea + 2, y + (RowHeight - labelFt.Height) / 2));
 
             var fraction = (double)app.TotalSeconds / _maxSeconds;
@@ -83,15 +89,52 @@ public class AppsBarControl : Canvas
             {
                 var barX = IconArea + nameAreaWidth;
                 var barY = y + (RowHeight - BarHeight) / 2;
-                dc.DrawRectangle(_barBrush, null, new Rect(barX, barY, barWidth, BarHeight));
+                dc.DrawRectangle(barBrush, null, new Rect(barX, barY, barWidth, BarHeight));
 
                 var valueFt = new WMedia.FormattedText(
                     app.DisplayTime,
                     System.Globalization.CultureInfo.CurrentCulture,
                     System.Windows.FlowDirection.LeftToRight,
-                    _typeface, 10, _valueBrush, 1.25);
+                    _typeface, 10, valueBrush, 1.25);
                 dc.DrawText(valueFt, new System.Windows.Point(barX + barWidth + 6, y + (RowHeight - valueFt.Height) / 2));
             }
         }
+    }
+
+    protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var pos = e.GetPosition(this);
+        var index = GetAppIndexAt(pos);
+
+        if (index != _hoveredIndex)
+        {
+            _hoveredIndex = index;
+            if (index >= 0 && index < _apps.Count)
+            {
+                var app = _apps[index];
+                var name = Path.GetFileNameWithoutExtension(app.AppName);
+                if (string.IsNullOrEmpty(name)) name = app.AppName;
+                var path = !string.IsNullOrEmpty(app.ProcessPath) ? "\n" + app.ProcessPath : "";
+                ToolTip = $"{name}\n{app.DisplayTime}{path}";
+            }
+            else
+            {
+                ToolTip = null;
+            }
+        }
+    }
+
+    protected override void OnMouseLeave(System.Windows.Input.MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _hoveredIndex = -1;
+        ToolTip = null;
+    }
+
+    private int GetAppIndexAt(System.Windows.Point pos)
+    {
+        if (pos.Y < 4 || pos.Y >= _apps.Count * RowHeight + 4) return -1;
+        return (int)((pos.Y - 4) / RowHeight);
     }
 }

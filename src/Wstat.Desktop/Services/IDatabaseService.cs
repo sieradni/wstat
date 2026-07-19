@@ -14,4 +14,5 @@ public interface IDatabaseService
     int DeleteRecordsForDay(DateTime day);
     int DeleteProblematicRecordsForDay(DateTime day);
     int DeleteRecordsByIds(List<int> ids);
+    int DeleteRecordsOlderThan(int retentionDays);
 }
