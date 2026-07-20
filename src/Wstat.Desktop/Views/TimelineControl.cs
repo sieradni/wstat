@@ -34,7 +34,10 @@ public class TimelineControl : Canvas
     private System.Windows.Point _dragEndPoint;
     private bool _hasMovedPastThreshold;
 
-    private bool _tooltipShowing;
+    private readonly System.Windows.Controls.ToolTip _toolTip = new()
+    {
+        Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse,
+    };
     private string? _lastTooltipText;
 
     public bool IsDragging => _isDragging;
@@ -89,6 +92,7 @@ public class TimelineControl : Canvas
     {
         Background = System.Windows.Media.Brushes.Transparent;
         Focusable = true;
+        _toolTip.PlacementTarget = this;
 
         ThemeManager.ThemeChanged += () =>
         {
@@ -133,9 +137,8 @@ public class TimelineControl : Canvas
             _totalHours = 24;
         }
 
-        ToolTip = null;
+        _toolTip.IsOpen = false;
         _lastTooltipText = null;
-        _tooltipShowing = false;
         _selectedEntries.Clear();
         InvalidateVisual();
         InvalidateMeasure();
@@ -360,24 +363,18 @@ public class TimelineControl : Canvas
     protected override void OnMouseLeave(System.Windows.Input.MouseEventArgs e)
     {
         base.OnMouseLeave(e);
-        ToolTip = null;
+        _toolTip.IsOpen = false;
         _lastTooltipText = null;
-        _tooltipShowing = false;
     }
 
     private void UpdateTooltip(System.Windows.Input.MouseEventArgs e)
     {
         var pos = e.GetPosition(this);
 
-        if (pos.X < 0 || pos.X >= ActualWidth ||
-            pos.Y < 32 || pos.Y < 0)
+        if (pos.X < 0 || pos.X >= ActualWidth || pos.Y < TopMargin)
         {
-            if (_tooltipShowing)
-            {
-                ToolTip = null;
-                _lastTooltipText = null;
-                _tooltipShowing = false;
-            }
+            _toolTip.IsOpen = false;
+            _lastTooltipText = null;
             return;
         }
 
@@ -396,18 +393,16 @@ public class TimelineControl : Canvas
             if (text != _lastTooltipText)
             {
                 _lastTooltipText = text;
-                ToolTip = text;
-                _tooltipShowing = true;
+                _toolTip.Content = text;
+                _toolTip.IsOpen = false;
             }
+            if (!_toolTip.IsOpen)
+                _toolTip.IsOpen = true;
         }
         else
         {
-            if (_tooltipShowing)
-            {
-                ToolTip = null;
-                _lastTooltipText = null;
-                _tooltipShowing = false;
-            }
+            _toolTip.IsOpen = false;
+            _lastTooltipText = null;
         }
     }
 

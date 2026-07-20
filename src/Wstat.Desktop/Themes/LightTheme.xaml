@@ -224,13 +224,17 @@
                                           SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="IsMouseOver" Value="True"/>
+                                <Condition Property="IsSelected" Value="False"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="Border" Property="Background" Value="#F5F5F5"/>
+                        </MultiTrigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Border" Property="Background" Value="{DynamicResource WindowBackgroundBrush}"/>
                             <Setter TargetName="Border" Property="BorderBrush" Value="#DDDDDD"/>
                             <Setter Property="Foreground" Value="{DynamicResource WindowForegroundBrush}"/>
-                        </Trigger>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Border" Property="Background" Value="#F5F5F5"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Border" Property="Opacity" Value="0.5"/>
@@ -241,10 +245,150 @@
         </Setter>
     </Style>
 
-    <!-- ScrollViewer / ScrollBar -->
+    <!-- ScrollBar sub-templates -->
+    <ControlTemplate x:Key="ScrollBarLineButton" TargetType="RepeatButton">
+        <Border Background="{TemplateBinding Background}">
+            <TextBlock Text="{TemplateBinding Content}"
+                       FontSize="8"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource ScrollBarButtonArrowForeground}"/>
+        </Border>
+    </ControlTemplate>
+
+    <Style x:Key="ScrollBarPageButton" TargetType="RepeatButton">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RepeatButton">
+                    <Border Background="Transparent"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <ControlTemplate x:Key="ScrollBarThumbTemplate" TargetType="Thumb">
+        <Border x:Name="ThumbBorder"
+                Background="{TemplateBinding Background}"
+                BorderThickness="0"
+                CornerRadius="4">
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal"/>
+                    <VisualState x:Name="MouseOver">
+                        <Storyboard>
+                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ThumbBorder" Storyboard.TargetProperty="Background">
+                                <DiscreteObjectKeyFrame KeyTime="0" Value="{DynamicResource ScrollBarThumbFillPointerOver}"/>
+                            </ObjectAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </VisualState>
+                    <VisualState x:Name="Pressed">
+                        <Storyboard>
+                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ThumbBorder" Storyboard.TargetProperty="Background">
+                                <DiscreteObjectKeyFrame KeyTime="0" Value="{DynamicResource ScrollBarThumbFillPressed}"/>
+                            </ObjectAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </VisualState>
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+        </Border>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="VerticalScrollBarTemplate" TargetType="ScrollBar">
+        <Border Background="{TemplateBinding Background}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="16"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="16"/>
+                </Grid.RowDefinitions>
+                <RepeatButton Grid.Row="0"
+                              Command="ScrollBar.LineUpCommand"
+                              Content="▲"
+                              Background="{DynamicResource ScrollBarButtonBackground}"
+                              Focusable="False"
+                              Template="{StaticResource ScrollBarLineButton}"/>
+                <Track x:Name="PART_Track" Grid.Row="1" IsDirectionReversed="True">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource ScrollBarPageButton}"/>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb MinHeight="20"
+                               Background="{DynamicResource ScrollBarThumbFill}"
+                               Template="{StaticResource ScrollBarThumbTemplate}"
+                               Focusable="False"
+                               IsTabStop="False"/>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource ScrollBarPageButton}"/>
+                    </Track.IncreaseRepeatButton>
+                </Track>
+                <RepeatButton Grid.Row="2"
+                              Command="ScrollBar.LineDownCommand"
+                              Content="▼"
+                              Background="{DynamicResource ScrollBarButtonBackground}"
+                              Focusable="False"
+                              Template="{StaticResource ScrollBarLineButton}"/>
+            </Grid>
+        </Border>
+    </ControlTemplate>
+
+    <ControlTemplate x:Key="HorizontalScrollBarTemplate" TargetType="ScrollBar">
+        <Border Background="{TemplateBinding Background}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="16"/>
+                </Grid.ColumnDefinitions>
+                <RepeatButton Grid.Column="0"
+                              Command="ScrollBar.LineLeftCommand"
+                              Content="◄"
+                              Background="{DynamicResource ScrollBarButtonBackground}"
+                              Focusable="False"
+                              Template="{StaticResource ScrollBarLineButton}"/>
+                <Track x:Name="PART_Track" Grid.Column="1" Orientation="Horizontal">
+                    <Track.DecreaseRepeatButton>
+                        <RepeatButton Command="ScrollBar.PageLeftCommand" Style="{StaticResource ScrollBarPageButton}"/>
+                    </Track.DecreaseRepeatButton>
+                    <Track.Thumb>
+                        <Thumb MinWidth="20"
+                               Background="{DynamicResource ScrollBarThumbFill}"
+                               Template="{StaticResource ScrollBarThumbTemplate}"
+                               Focusable="False"
+                               IsTabStop="False"/>
+                    </Track.Thumb>
+                    <Track.IncreaseRepeatButton>
+                        <RepeatButton Command="ScrollBar.PageRightCommand" Style="{StaticResource ScrollBarPageButton}"/>
+                    </Track.IncreaseRepeatButton>
+                </Track>
+                <RepeatButton Grid.Column="2"
+                              Command="ScrollBar.LineRightCommand"
+                              Content="►"
+                              Background="{DynamicResource ScrollBarButtonBackground}"
+                              Focusable="False"
+                              Template="{StaticResource ScrollBarLineButton}"/>
+            </Grid>
+        </Border>
+    </ControlTemplate>
+
+    <!-- ScrollBar -->
     <Style TargetType="ScrollBar">
-        <Setter Property="Background" Value="#F0F0F0"/>
-        <Setter Property="Foreground" Value="#C0C0C0"/>
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Background" Value="{DynamicResource ScrollBarTrackFill}"/>
+        <Setter Property="Foreground" Value="{DynamicResource ScrollBarThumbFill}"/>
+        <Setter Property="Width" Value="16"/>
+        <Setter Property="Template" Value="{StaticResource VerticalScrollBarTemplate}"/>
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Width" Value="Auto"/>
+                <Setter Property="Height" Value="16"/>
+                <Setter Property="Template" Value="{StaticResource HorizontalScrollBarTemplate}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- ContextMenu -->

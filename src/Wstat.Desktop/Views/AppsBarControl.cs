@@ -23,11 +23,15 @@ public class AppsBarControl : Canvas
     private long _maxSeconds = 1;
     private int _hoveredIndex = -1;
 
+    private readonly System.Windows.Controls.ToolTip _toolTip = new()
+    {
+        Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse,
+    };
+
     public AppsBarControl()
     {
         Background = System.Windows.Media.Brushes.Transparent;
-        ToolTipService.SetInitialShowDelay(this, 200);
-        ToolTipService.SetShowDuration(this, 30000);
+        _toolTip.PlacementTarget = this;
 
         ThemeManager.ThemeChanged += () =>
         {
@@ -116,11 +120,13 @@ public class AppsBarControl : Canvas
                 var name = Path.GetFileNameWithoutExtension(app.AppName);
                 if (string.IsNullOrEmpty(name)) name = app.AppName;
                 var path = !string.IsNullOrEmpty(app.ProcessPath) ? "\n" + app.ProcessPath : "";
-                ToolTip = $"{name}\n{app.DisplayTime}{path}";
+                _toolTip.Content = $"{name}\n{app.DisplayTime}{path}";
+                _toolTip.IsOpen = false;
+                _toolTip.IsOpen = true;
             }
             else
             {
-                ToolTip = null;
+                _toolTip.IsOpen = false;
             }
         }
     }
@@ -129,7 +135,7 @@ public class AppsBarControl : Canvas
     {
         base.OnMouseLeave(e);
         _hoveredIndex = -1;
-        ToolTip = null;
+        _toolTip.IsOpen = false;
     }
 
     private int GetAppIndexAt(System.Windows.Point pos)

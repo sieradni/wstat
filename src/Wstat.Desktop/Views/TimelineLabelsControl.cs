@@ -21,10 +21,14 @@ public class TimelineLabelsControl : Canvas
     private List<IGrouping<string, Models.TimelineEntry>> _groups = [];
     private int _hoveredRow = -1;
 
+    private readonly System.Windows.Controls.ToolTip _toolTip = new()
+    {
+        Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse,
+    };
+
     public TimelineLabelsControl()
     {
-        ToolTipService.SetInitialShowDelay(this, 200);
-        ToolTipService.SetShowDuration(this, 30000);
+        _toolTip.PlacementTarget = this;
 
         ThemeManager.ThemeChanged += () =>
         {
@@ -113,11 +117,13 @@ public class TimelineLabelsControl : Canvas
                 var key = _groups[row].Key;
                 var name = Path.GetFileNameWithoutExtension(key);
                 if (string.IsNullOrEmpty(name)) name = key;
-                ToolTip = name;
+                _toolTip.Content = name;
+                _toolTip.IsOpen = false;
+                _toolTip.IsOpen = true;
             }
             else
             {
-                ToolTip = null;
+                _toolTip.IsOpen = false;
             }
         }
     }
@@ -126,7 +132,7 @@ public class TimelineLabelsControl : Canvas
     {
         base.OnMouseLeave(e);
         _hoveredRow = -1;
-        ToolTip = null;
+        _toolTip.IsOpen = false;
     }
 
     private int GetRowAt(System.Windows.Point pos)

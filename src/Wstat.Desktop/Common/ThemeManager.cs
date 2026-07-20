@@ -34,8 +34,12 @@ internal static class ThemeManager
     public static MediaBrush GetBrush(string key)
     {
         var app = System.Windows.Application.Current;
-        if (app != null && app.TryFindResource(key) is MediaBrush brush)
-            return brush;
+        if (app != null)
+        {
+            var res = app.TryFindResource(key);
+            if (res is MediaBrush brush) return brush;
+            if (res is MediaColor color) return BrushCache.Get(color);
+        }
         return System.Windows.Media.Brushes.Transparent;
     }
 
