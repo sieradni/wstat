@@ -248,9 +248,10 @@ public class DatabaseService : IDatabaseService, IDisposable
         }
     }
 
-    public List<AppSummary> GetAppSummary(DateFilter filter, DateTime? specificDate = null)
+    public List<AppSummary> GetAppSummary(DateFilter filter, DateTime? specificDate = null,
+        DateTime? rangeStart = null, DateTime? rangeEnd = null)
     {
-        var (start, end) = GetDateRange(filter, specificDate);
+        var (start, end) = GetDateRange(filter, specificDate, rangeStart, rangeEnd);
         var results = new List<AppSummary>();
 
         _rwLock.EnterReadLock();
@@ -292,9 +293,10 @@ public class DatabaseService : IDatabaseService, IDisposable
         return results;
     }
 
-    public List<UrlSummary> GetUrlSummary(DateFilter filter, DateTime? specificDate = null)
+    public List<UrlSummary> GetUrlSummary(DateFilter filter, DateTime? specificDate = null,
+        DateTime? rangeStart = null, DateTime? rangeEnd = null)
     {
-        var (start, end) = GetDateRange(filter, specificDate);
+        var (start, end) = GetDateRange(filter, specificDate, rangeStart, rangeEnd);
         var results = new List<UrlSummary>();
 
         _rwLock.EnterReadLock();
@@ -340,9 +342,10 @@ public class DatabaseService : IDatabaseService, IDisposable
         return results;
     }
 
-    public List<TimelineEntry> GetTimeline(DateFilter filter, DateTime? specificDate = null)
+    public List<TimelineEntry> GetTimeline(DateFilter filter, DateTime? specificDate = null,
+        DateTime? rangeStart = null, DateTime? rangeEnd = null)
     {
-        var (start, end) = GetDateRange(filter, specificDate);
+        var (start, end) = GetDateRange(filter, specificDate, rangeStart, rangeEnd);
         var results = new List<TimelineEntry>();
 
         _rwLock.EnterReadLock();
@@ -386,19 +389,25 @@ public class DatabaseService : IDatabaseService, IDisposable
         return results;
     }
 
-    internal (DateTime start, DateTime? end) GetDateRange(DateFilter filter, DateTime? specificDate = null)
+    public (DateTime start, DateTime? end) GetDateRange(DateFilter filter, DateTime? specificDate = null,
+        DateTime? rangeStart = null, DateTime? rangeEnd = null)
     {
         var now = _clock.Now;
         return filter switch
         {
-            DateFilter.Today => (now.Date, null),
-            DateFilter.Yesterday => (now.Date.AddDays(-1), now.Date),
-            DateFilter.Last7Days => (now.Date.AddDays(-6), now.Date.AddDays(1)),
-            DateFilter.Last30Days => (now.Date.AddDays(-29), now.Date.AddDays(1)),
+            // Sliding windows: every relative filter ends "now", so the view keeps rolling instead of
+            // snapping back to midnight.
+            DateFilter.Today => (now.AddHours(-24), null),
+            DateFilter.Yesterday => (now.AddHours(-48), now.AddHours(-24)),
+            DateFilter.Last7Days => (now.AddDays(-7), null),
+            DateFilter.Last30Days => (now.AddDays(-30), null),
             DateFilter.Specific => specificDate.HasValue
                 ? (specificDate.Value.Date, specificDate.Value.Date.AddDays(1))
-                : (now.Date, null),
-            _ => (now.Date, null)
+                : (now.AddHours(-24), null),
+            DateFilter.Range => rangeStart.HasValue && rangeEnd.HasValue
+                ? (rangeStart.Value, rangeEnd.Value)
+                : (now.AddHours(-24), now),
+            _ => (now.AddHours(-24), null)
         };
     }
 
@@ -459,5 +468,6 @@ public enum DateFilter
     Yesterday,
     Last7Days,
     Last30Days,
-    Specific
+    Specific,
+    Range
 }

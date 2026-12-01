@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using MediaBrush = System.Windows.Media.Brush;
-using MediaColor = System.Windows.Media.Color;
 using MediaPen = System.Windows.Media.Pen;
 using WinSize = System.Windows.Size;
 using Wstat.Desktop.Common;
@@ -21,14 +20,22 @@ public class TimelineControl : Canvas
 
     private static readonly Typeface _typeface = new("Segoe UI");
 
+    /// <summary>Tick spacing candidates in hours, finest first.</summary>
+    private static readonly double[] TickStepHours = [0.25, 0.5, 1, 2, 3, 6, 12, 24, 48, 168];
+
     private List<Models.TimelineEntry> _entries = [];
     private List<IGrouping<string, Models.TimelineEntry>> _groups = [];
     private double _hourWidth = 60;
-    private DateTime _overallStart;
+    private DateTime _windowStart = DateTime.Today;
+    private DateTime _windowEnd = DateTime.Today.AddDays(1);
     private double _totalHours = 24;
     private List<(Rect Bounds, Models.TimelineEntry Entry)> _entryRects = [];
 
     private readonly HashSet<Models.TimelineEntry> _selectedEntries = [];
+    private readonly HashSet<int> _selectedIds = [];
+    private Models.TimelineEntry? _anchorEntry;
+    private string? _anchorApp;
+
     private bool _isDragging;
     private System.Windows.Point _dragStartPoint;
     private System.Windows.Point _dragEndPoint;
@@ -45,6 +52,12 @@ public class TimelineControl : Canvas
     public IReadOnlyCollection<Models.TimelineEntry> SelectedEntries => _selectedEntries;
 
     public bool HasSelection => _selectedEntries.Count > 0;
+
+    /// <summary>Bar geometry produced by the last render, in drawing order.</summary>
+    internal IReadOnlyList<(Rect Bounds, Models.TimelineEntry Entry)> EntryRects => _entryRects;
+
+    /// <summary>App row that Shift+click on the app column extends from.</summary>
+    public string? AnchorApplication => _anchorApp;
 
     public event Action? SelectionChanged;
 
@@ -72,8 +85,129 @@ public class TimelineControl : Canvas
     {
         if (_selectedEntries.Count == 0) return;
         _selectedEntries.Clear();
+        _selectedIds.Clear();
         InvalidateVisual();
         SelectionChanged?.Invoke();
+    }
+
+    public void SelectOnly(IEnumerable<Models.TimelineEntry> entries)
+    {
+        _selectedEntries.Clear();
+        foreach (var entry in entries)
+            _selectedEntries.Add(entry);
+        SyncSelectionIds();
+        InvalidateVisual();
+        SelectionChanged?.Invoke();
+    }
+
+    public void AddToSelection(IEnumerable<Models.TimelineEntry> entries)
+    {
+        var changed = false;
+        foreach (var entry in entries)
+            changed |= _selectedEntries.Add(entry);
+        if (!changed) return;
+        SyncSelectionIds();
+        InvalidateVisual();
+        SelectionChanged?.Invoke();
+    }
+
+    public void RemoveFromSelection(IEnumerable<Models.TimelineEntry> entries)
+    {
+        var changed = false;
+        foreach (var entry in entries)
+            changed |= _selectedEntries.Remove(entry);
+        if (!changed) return;
+        SyncSelectionIds();
+        InvalidateVisual();
+        SelectionChanged?.Invoke();
+    }
+
+    public void ToggleSelection(IEnumerable<Models.TimelineEntry> entries)
+    {
+        foreach (var entry in entries)
+        {
+            if (!_selectedEntries.Remove(entry))
+                _selectedEntries.Add(entry);
+        }
+        SyncSelectionIds();
+        InvalidateVisual();
+        SelectionChanged?.Invoke();
+    }
+
+    public void SelectAll() => SelectOnly(_entries);
+
+    public void SelectApplication(string appName)
+    {
+        SelectOnly(EntriesOf(appName));
+        _anchorApp = appName;
+        _anchorEntry = _selectedEntries.FirstOrDefault();
+    }
+
+    public void ToggleApplication(string appName)
+    {
+        ToggleSelection(EntriesOf(appName));
+        _anchorApp = appName;
+    }
+
+    public void SelectApplicationRange(string fromApp, string toApp, bool additive)
+    {
+        var fromIndex = _groups.FindIndex(g => g.Key == fromApp);
+        var toIndex = _groups.FindIndex(g => g.Key == toApp);
+        _anchorApp = toApp;
+
+        if (fromIndex < 0 || toIndex < 0)
+        {
+            SelectApplication(toApp);
+            return;
+        }
+
+        if (fromIndex > toIndex)
+            (fromIndex, toIndex) = (toIndex, fromIndex);
+
+        var picked = new List<Models.TimelineEntry>();
+        for (var i = fromIndex; i <= toIndex; i++)
+            picked.AddRange(_groups[i]);
+
+        if (additive) AddToSelection(picked);
+        else SelectOnly(picked);
+    }
+
+    /// <summary>Click on an app row in the left column: selects that app's bars.</summary>
+    internal void HandleApplicationClick(string appName, ModifierKeys mods)
+    {
+        var ctrl = (mods & ModifierKeys.Control) == ModifierKeys.Control;
+        var shift = (mods & ModifierKeys.Shift) == ModifierKeys.Shift;
+
+        if (shift)
+        {
+            SelectApplicationRange(_anchorApp ?? appName, appName, additive: ctrl);
+        }
+        else if (ctrl)
+        {
+            ToggleApplication(appName);
+        }
+        else
+        {
+            SelectApplication(appName);
+        }
+    }
+
+    /// <summary>Ctrl+A / Escape handling. Returns true when the key was consumed.</summary>
+    internal bool HandleKeyCommand(Key key, ModifierKeys mods)
+    {
+        if (key == Key.A && mods == ModifierKeys.Control)
+        {
+            SelectAll();
+            return true;
+        }
+
+        if (key == Key.Escape && HasSelection)
+        {
+            ClearSelection();
+            return true;
+        }
+
+        return false;
     }
 
     public (TimeSpan totalTime, TimeSpan activeTime) GetSelectionInfo()
@@ -120,28 +254,99 @@ public class TimelineControl : Canvas
 
     public List<IGrouping<string, Models.TimelineEntry>>? GetGroups() => _groups;
 
-    public void Render(List<Models.TimelineEntry> entries)
+    /// <summary>
+    /// Draws the given entries across an explicit window. The window comes from the active date filter,
+    /// so a rolling 24h filter starts 24 hours ago rather than at midnight.
+    /// </summary>
+    public void Render(List<Models.TimelineEntry> entries, DateTime windowStart, DateTime windowEnd)
     {
+        if (windowEnd <= windowStart)
+            windowEnd = windowStart.AddHours(1);
+
         _entries = entries;
         _groups = entries.GroupBy(e => e.AppName).ToList();
+        _windowStart = windowStart;
+        _windowEnd = windowEnd;
+        _totalHours = Math.Max((windowEnd - windowStart).TotalHours, 0.05);
 
-        if (entries.Count > 0)
-        {
-            _overallStart = entries.Min(e => e.StartTime);
-            var endMax = entries.Max(e => e.EndTime);
-            _totalHours = Math.Max((endMax - _overallStart).TotalHours, 24);
-        }
-        else
-        {
-            _overallStart = DateTime.Today;
-            _totalHours = 24;
-        }
+        RestoreSelection();
 
         _toolTip.IsOpen = false;
         _lastTooltipText = null;
-        _selectedEntries.Clear();
         InvalidateVisual();
         InvalidateMeasure();
+    }
+
+    private void RestoreSelection()
+    {
+        if (_selectedIds.Count == 0 && _anchorEntry == null) return;
+
+        var byId = new Dictionary<int, Models.TimelineEntry>();
+        foreach (var entry in _entries)
+            byId[entry.Id] = entry;
+
+        _selectedEntries.Clear();
+        foreach (var id in _selectedIds.ToList())
+        {
+            if (byId.TryGetValue(id, out var entry))
+                _selectedEntries.Add(entry);
+        }
+
+        SyncSelectionIds();
+
+        if (_anchorEntry != null)
+            _anchorEntry = byId.TryGetValue(_anchorEntry.Id, out var anchor) ? anchor : null;
+    }
+
+    private void SyncSelectionIds()
+    {
+        _selectedIds.Clear();
+        foreach (var entry in _selectedEntries)
+            _selectedIds.Add(entry.Id);
+    }
+
+    private IEnumerable<Models.TimelineEntry> EntriesOf(string appName) =>
+        _entries.Where(e => e.AppName == appName);
+
+    /// <summary>Pixels per hour for a window drawn into <paramref name="actualWidth"/>.</summary>
+    internal static double HourPxFor(double actualWidth, double totalHours, double hourWidth)
+    {
+        if (totalHours <= 0) return 0;
+        return Math.Max(actualWidth, totalHours * hourWidth) / totalHours;
+    }
+
+    internal static double HourOffset(DateTime time, DateTime windowStart) =>
+        (time - windowStart).TotalHours;
+
+    /// <summary>Rectangle a record covers inside the window, or null when it falls outside it.</summary>
+    internal static System.Windows.Rect? BarRect(DateTime start, DateTime end, DateTime windowStart,
+        double totalHours, double hourPx, double barY)
+    {
+        var startOff = HourOffset(start, windowStart);
+        var endOff = HourOffset(end, windowStart);
+
+        if (endOff < 0 || startOff > totalHours) return null;
+
+        if (startOff < 0) startOff = 0;
+        if (endOff > totalHours) endOff = totalHours;
+
+        var left = startOff * hourPx;
+        var width = Math.Max((endOff - startOff) * hourPx, 2);
+
+        if (width <= 0) return null;
+
+        return new System.Windows.Rect(left, barY, width, BarHeight);
+    }
+
+    /// <summary>Midnights strictly inside the window, i.e. where a day separator is drawn.</summary>
+    internal static IEnumerable<DateTime> MidnightSeparators(DateTime windowStart, DateTime windowEnd)
+    {
+        var midnight = windowStart.Date.AddDays(1);
+        while (midnight < windowEnd)
+        {
+            yield return midnight;
+            midnight = midnight.AddDays(1);
+        }
     }
 
     protected override WinSize MeasureOverride(WinSize constraint)
@@ -167,11 +372,10 @@ public class TimelineControl : Canvas
         }
     }
 
-    private void RenderCore(DrawingContext dc)
+    internal void RenderCore(DrawingContext dc)
     {
-        var totalHoursNum = Math.Max(_totalHours, 24);
-        var timeWidth = Math.Max(ActualWidth, totalHoursNum * _hourWidth);
-        var hourPx = timeWidth / totalHoursNum;
+        var totalHoursNum = Math.Max(_totalHours, 0.01);
+        var hourPx = HourPxFor(ActualWidth, totalHoursNum, _hourWidth);
 
         if (hourPx <= 0) return;
 
@@ -196,8 +400,8 @@ public class TimelineControl : Canvas
         var selectOverlayBrush = BrushCache.Get(selectOverlayColor);
 
         DrawBackground(dc, _groups.Count, zebraBrush);
-        DrawDaySeparators(dc, hourPx, totalHoursNum, labelCache, daySepPen, textBrush);
-        DrawHourMarkers(dc, hourPx, totalHoursNum, labelCache, markerPen, minorPen, textBrush);
+        DrawDaySeparators(dc, hourPx, daySepPen);
+        DrawTicks(dc, hourPx, totalHoursNum, labelCache, markerPen, minorPen, textBrush);
         DrawNowLine(dc, hourPx, nowLinePen);
 
         _entryRects.Clear();
@@ -209,30 +413,21 @@ public class TimelineControl : Canvas
 
             foreach (var entry in group)
             {
-                var startOff = (entry.StartTime - _overallStart).TotalHours;
-                var endOff = (entry.EndTime - _overallStart).TotalHours;
+                var barRect = BarRect(entry.StartTime, entry.EndTime, _windowStart,
+                    totalHoursNum, hourPx, barY);
+                if (barRect == null) continue;
 
-                if (endOff < 0 || startOff > totalHoursNum) continue;
-
-                if (startOff < 0) startOff = 0;
-                if (endOff > totalHoursNum) endOff = totalHoursNum;
-
-                var left = startOff * hourPx;
-                var width = Math.Max((endOff - startOff) * hourPx, 2);
-
-                if (width <= 0) continue;
-
-                var barRect = new System.Windows.Rect(left, barY, width, BarHeight);
-                dc.DrawRectangle(BrushCache.Get(entry.TitleColor), null, barRect);
-                _entryRects.Add((barRect, entry));
+                var rect = barRect.Value;
+                dc.DrawRectangle(BrushCache.Get(entry.TitleColor), null, rect);
+                _entryRects.Add((rect, entry));
 
                 if (_selectedEntries.Contains(entry))
                 {
-                    dc.DrawRectangle(selectOverlayBrush, null, barRect);
+                    dc.DrawRectangle(selectOverlayBrush, null, rect);
                 }
 
-                if (width > 20)
-                    DrawWindowTitle(dc, entry, left, barY, width);
+                if (rect.Width > 20)
+                    DrawWindowTitle(dc, entry, rect.X, barY, rect.Width);
             }
 
             row++;
@@ -246,12 +441,9 @@ public class TimelineControl : Canvas
 
     private void DrawSelectionRect(DrawingContext dc)
     {
-        var x = Math.Min(_dragStartPoint.X, _dragEndPoint.X);
-        var y = Math.Min(_dragStartPoint.Y, _dragEndPoint.Y);
-        var w = Math.Abs(_dragEndPoint.X - _dragStartPoint.X);
-        var h = Math.Abs(_dragEndPoint.Y - _dragStartPoint.Y);
+        var rect = NormalizeDragRect();
 
-        if (w < 1 && h < 1) return;
+        if (rect.Width < 1 && rect.Height < 1) return;
 
         var selectFillColor = ThemeManager.GetColor("TimelineSelectFill");
         var selectRectColor = ThemeManager.GetColor("TimelineSelectRect");
@@ -259,7 +451,24 @@ public class TimelineControl : Canvas
         var rectPen = new MediaPen(BrushCache.Get(selectRectColor), 1);
         rectPen.Freeze();
 
-        dc.DrawRectangle(fillBrush, rectPen, new System.Windows.Rect(x, y, w, h));
+        dc.DrawRectangle(fillBrush, rectPen, rect);
+    }
+
+    private System.Windows.Rect NormalizeDragRect()
+    {
+        var x = Math.Min(_dragStartPoint.X, _dragEndPoint.X);
+        var y = Math.Min(_dragStartPoint.Y, _dragEndPoint.Y);
+        var w = Math.Abs(_dragEndPoint.X - _dragStartPoint.X);
+        var h = Math.Abs(_dragEndPoint.Y - _dragStartPoint.Y);
+
+        if (w < 1) w = 1;
+        if (h < 1)
+        {
+            y -= BarHeight / 2;
+            h = BarHeight;
+        }
+
+        return new System.Windows.Rect(x, y, w, h);
     }
 
     protected override void OnMouseLeftButtonDown(System.Windows.Input.MouseButtonEventArgs e)
@@ -267,41 +476,51 @@ public class TimelineControl : Canvas
         base.OnMouseLeftButtonDown(e);
         Focus();
         CaptureMouse();
+        HandleLeftButtonDown(e.GetPosition(this), Keyboard.Modifiers);
+    }
 
-        var pos = e.GetPosition(this);
+    /// <summary>Selection logic behind a left click; the position and modifiers are passed in.</summary>
+    internal void HandleLeftButtonDown(System.Windows.Point pos, ModifierKeys mods)
+    {
         _dragStartPoint = pos;
         _dragEndPoint = pos;
         _isDragging = true;
         _hasMovedPastThreshold = false;
 
+        var ctrl = (mods & ModifierKeys.Control) == ModifierKeys.Control;
+        var shift = (mods & ModifierKeys.Shift) == ModifierKeys.Shift;
+
         var clickedEntry = GetEntryAt(pos);
-        var isCtrl = Keyboard.Modifiers == ModifierKeys.Control;
 
-        if (isCtrl && clickedEntry != null)
+        if (clickedEntry != null)
         {
-            if (!_selectedEntries.Remove(clickedEntry))
-                _selectedEntries.Add(clickedEntry);
-            SelectionChanged?.Invoke();
-        }
-        else if (clickedEntry != null)
-        {
-            if (_selectedEntries.Count != 1 || !_selectedEntries.Contains(clickedEntry))
+            _anchorApp = clickedEntry.AppName;
+
+            if (shift && _anchorEntry != null)
             {
-                _selectedEntries.Clear();
-                _selectedEntries.Add(clickedEntry);
-                SelectionChanged?.Invoke();
+                SelectBetween(_anchorEntry, clickedEntry, additive: ctrl);
             }
-        }
-        else if (!isCtrl)
-        {
-            if (_selectedEntries.Count > 0)
+            else if (ctrl)
             {
-                _selectedEntries.Clear();
-                SelectionChanged?.Invoke();
+                ToggleSelection([clickedEntry]);
             }
+            else if (_selectedEntries.Count != 1 || !_selectedEntries.Contains(clickedEntry))
+            {
+                SelectOnly([clickedEntry]);
+            }
+
+            _anchorEntry = clickedEntry;
+            InvalidateVisual();
+            return;
         }
 
-        InvalidateVisual();
+        _anchorEntry = null;
+
+        if (!ctrl && !shift)
+        {
+            ClearSelection();
+            InvalidateVisual();
+        }
     }
 
     protected override void OnMouseMove(System.Windows.Input.MouseEventArgs e)
@@ -314,7 +533,14 @@ public class TimelineControl : Canvas
             return;
         }
 
-        var pos = e.GetPosition(this);
+        HandleDragMove(e.GetPosition(this), Keyboard.Modifiers);
+    }
+
+    /// <summary>Rubber-band update while the left button is held; the drag point and modifiers are passed in.</summary>
+    internal void HandleDragMove(System.Windows.Point pos, ModifierKeys mods)
+    {
+        if (!_isDragging) return;
+
         _dragEndPoint = pos;
 
         var dx = _dragEndPoint.X - _dragStartPoint.X;
@@ -328,7 +554,7 @@ public class TimelineControl : Canvas
 
         if (_hasMovedPastThreshold)
         {
-            UpdateRubberBandSelection();
+            UpdateRubberBandSelection(mods);
         }
 
         InvalidateVisual();
@@ -338,6 +564,11 @@ public class TimelineControl : Canvas
     {
         base.OnMouseLeftButtonUp(e);
         ReleaseMouseCapture();
+        HandleLeftButtonUp();
+    }
+
+    internal void HandleLeftButtonUp()
+    {
         _isDragging = false;
         _hasMovedPastThreshold = false;
         InvalidateVisual();
@@ -347,14 +578,21 @@ public class TimelineControl : Canvas
     {
         base.OnMouseRightButtonDown(e);
         Focus();
+        HandleRightButtonDown(e.GetPosition(this));
+    }
 
-        var pos = e.GetPosition(this);
+    /// <summary>Right click selects the bar under the cursor unless it is already selected.</summary>
+    internal void HandleRightButtonDown(System.Windows.Point pos)
+    {
         var clickedEntry = GetEntryAt(pos);
 
         if (clickedEntry != null && !_selectedEntries.Contains(clickedEntry))
         {
             _selectedEntries.Clear();
             _selectedEntries.Add(clickedEntry);
+            SyncSelectionIds();
+            _anchorEntry = clickedEntry;
+            _anchorApp = clickedEntry.AppName;
             SelectionChanged?.Invoke();
             InvalidateVisual();
         }
@@ -365,6 +603,51 @@ public class TimelineControl : Canvas
         base.OnMouseLeave(e);
         _toolTip.IsOpen = false;
         _lastTooltipText = null;
+    }
+
+    private void SelectBetween(Models.TimelineEntry anchor, Models.TimelineEntry target, bool additive)
+    {
+        var anchorBounds = FindBounds(anchor);
+        var targetBounds = FindBounds(target);
+
+        if (anchorBounds == null || targetBounds == null)
+        {
+            if (additive) AddToSelection([target]);
+            else SelectOnly([target]);
+            return;
+        }
+
+        var picked = GetEntriesInRect(BandBetween(anchorBounds.Value, targetBounds.Value));
+        if (!picked.Contains(anchor)) picked.Add(anchor);
+        if (!picked.Contains(target)) picked.Add(target);
+
+        if (additive) AddToSelection(picked);
+        else SelectOnly(picked);
+    }
+
+    private System.Windows.Rect? FindBounds(Models.TimelineEntry entry)
+    {
+        foreach (var (bounds, candidate) in _entryRects)
+        {
+            if (ReferenceEquals(candidate, entry)) return bounds;
+        }
+        return null;
+    }
+
+    /// <summary>Rectangle spanning the centres of two bars, used for Shift+click ranges.</summary>
+    private static System.Windows.Rect BandBetween(System.Windows.Rect a, System.Windows.Rect b)
+    {
+        var x1 = a.X + a.Width / 2;
+        var x2 = b.X + b.Width / 2;
+        var y1 = a.Y + a.Height / 2;
+        var y2 = b.Y + b.Height / 2;
+
+        var rect = new System.Windows.Rect(
+            Math.Min(x1, x2), Math.Min(y1, y2),
+            Math.Abs(x2 - x1), Math.Abs(y2 - y1));
+
+        rect.Inflate(1, BarHeight / 2);
+        return rect;
     }
 
     private void UpdateTooltip(System.Windows.Input.MouseEventArgs e)
@@ -406,34 +689,29 @@ public class TimelineControl : Canvas
         }
     }
 
-    private void UpdateRubberBandSelection()
+    private void UpdateRubberBandSelection(ModifierKeys mods)
     {
-        var x = Math.Min(_dragStartPoint.X, _dragEndPoint.X);
-        var y = Math.Min(_dragStartPoint.Y, _dragEndPoint.Y);
-        var w = Math.Abs(_dragEndPoint.X - _dragStartPoint.X);
-        var h = Math.Abs(_dragEndPoint.Y - _dragStartPoint.Y);
+        var ctrl = (mods & ModifierKeys.Control) == ModifierKeys.Control;
+        var subtract = ctrl && (mods & ModifierKeys.Shift) == ModifierKeys.Shift;
 
-        var rect = new System.Windows.Rect(x, y, w, h);
-        var isCtrl = Keyboard.Modifiers == ModifierKeys.Control;
-        var intersecting = GetEntriesInRect(rect);
+        var intersecting = GetEntriesInRect(NormalizeDragRect());
 
-        if (isCtrl)
+        if (subtract)
         {
-            foreach (var entry in intersecting)
-                _selectedEntries.Add(entry);
+            RemoveFromSelection(intersecting);
+        }
+        else if (ctrl)
+        {
+            AddToSelection(intersecting);
         }
         else
         {
             if (_selectedEntries.Count != intersecting.Count ||
-                !intersecting.All(e => _selectedEntries.Contains(e)))
+                !intersecting.All(_selectedEntries.Contains))
             {
-                _selectedEntries.Clear();
-                foreach (var entry in intersecting)
-                    _selectedEntries.Add(entry);
+                SelectOnly(intersecting);
             }
         }
-
-        SelectionChanged?.Invoke();
     }
 
     private void DrawBackground(DrawingContext dc, int rowCount, MediaBrush zebraBrush)
@@ -449,114 +727,89 @@ public class TimelineControl : Canvas
         }
     }
 
-    private void DrawDaySeparators(DrawingContext dc, double hourPx, double totalHoursNum,
-        Dictionary<string, FormattedText> cache, MediaPen daySepPen, MediaBrush textBrush)
+    /// <summary>Vertical line at every midnight that falls inside the window.</summary>
+    private void DrawDaySeparators(DrawingContext dc, double hourPx, MediaPen daySepPen)
     {
-        if (_totalHours <= 24) return;
-
-        var firstMidnight = (_overallStart.Date.AddDays(1) - _overallStart).TotalHours;
-        if (firstMidnight <= 0 || firstMidnight >= _totalHours) return;
-
         var bottom = ActualHeight > 0 ? ActualHeight : TopMargin + 8;
-        var dayIndex = 1;
 
-        for (var h = firstMidnight; h < _totalHours; h += 24)
+        foreach (var midnight in MidnightSeparators(_windowStart, _windowEnd))
         {
-            var x = h * hourPx;
+            var x = HourOffset(midnight, _windowStart) * hourPx;
             dc.DrawLine(daySepPen, new System.Windows.Point(x, TopMargin - 4), new System.Windows.Point(x, bottom));
-
-            var dayDate = _overallStart.Date.AddDays(dayIndex);
-            var key = "_day_" + dayDate.ToString("yyyyMMdd");
-            if (!cache.TryGetValue(key, out var ft))
-            {
-                var label = dayDate.ToString("ddd M/d");
-                ft = new FormattedText(label, CultureInfo.CurrentCulture,
-                    System.Windows.FlowDirection.LeftToRight, _typeface, 9, textBrush, 1.25);
-                cache[key] = ft;
-            }
-            dc.DrawText(ft, new System.Windows.Point(x + 3, TopMargin - 16));
-
-            dayIndex++;
         }
     }
 
-    private void DrawHourMarkers(DrawingContext dc, double hourPx, double totalHoursNum,
+    /// <summary>Label spacing for the current zoom, in hours.</summary>
+    internal static double ChooseTickStepHours(double hourPx)
+    {
+        foreach (var hours in TickStepHours)
+        {
+            if (hours * hourPx >= 60) return hours;
+        }
+        return TickStepHours[^1];
+    }
+
+    /// <summary>Spacing of the unlabeled ticks between labels, or 0 when they would be too dense.</summary>
+    internal static double ChooseMinorStepHours(double majorHours, double hourPx)
+    {
+        if (majorHours < 1 || majorHours > 12) return 0;
+        return majorHours * hourPx / 2 >= 20 ? majorHours / 2 : 0;
+    }
+
+    /// <summary>Clock-aligned timestamps inside the window, at the given spacing in hours.</summary>
+    internal static IEnumerable<DateTime> TickTimes(DateTime start, DateTime end, double stepHours)
+    {
+        var interval = TimeSpan.FromHours(stepHours);
+        if (interval <= TimeSpan.Zero) yield break;
+
+        var step = interval.Ticks;
+        var first = (start.Ticks / step) * step;
+        if (first < start.Ticks) first += step;
+
+        for (var ticks = first; ticks <= end.Ticks; ticks += step)
+            yield return new DateTime(ticks, start.Kind);
+    }
+
+    internal static string FormatTickLabel(DateTime time, double stepHours)
+    {
+        if (stepHours >= 24) return time.ToString("ddd d MMM");
+        if (time.TimeOfDay == TimeSpan.Zero) return time.ToString("ddd d");
+        return time.ToString("HH:mm");
+    }
+
+    private void DrawTicks(DrawingContext dc, double hourPx, double totalHoursNum,
         Dictionary<string, FormattedText> cache, MediaPen markerPen, MediaPen minorPen, MediaBrush textBrush)
     {
         var bottom = ActualHeight > 0 ? ActualHeight : TopMargin + 8;
+        var maxX = totalHoursNum * hourPx;
 
-        double majorInterval;
-        double minorInterval;
+        var majorHours = ChooseTickStepHours(hourPx);
+        var minorHours = ChooseMinorStepHours(majorHours, hourPx);
 
-        if (hourPx > 80)
+        if (minorHours > 0)
         {
-            majorInterval = 1;
-            minorInterval = _totalHours > 48 ? 0 : 0.25;
-        }
-        else if (hourPx > 40)
-        {
-            majorInterval = 2;
-            minorInterval = _totalHours > 48 ? 0 : 0.5;
-        }
-        else if (hourPx > 20)
-        {
-            majorInterval = 2;
-            minorInterval = _totalHours > 48 ? 0 : 1;
-        }
-        else
-        {
-            majorInterval = 2;
-            minorInterval = 0;
-        }
-
-        if (minorInterval > 0)
-        {
-            for (double m = 0; m <= totalHoursNum; m += minorInterval)
+            foreach (var tick in TickTimes(_windowStart, _windowEnd, minorHours))
             {
-                var mRounded = Math.Round(m / minorInterval) * minorInterval;
-                if (Math.Abs(mRounded % majorInterval) < 0.01) continue;
+                var mx = (tick - _windowStart).TotalHours * hourPx;
+                if (mx < 0 || mx > maxX) continue;
 
-                var mx = mRounded * hourPx;
                 dc.DrawLine(minorPen, new System.Windows.Point(mx, TopMargin - 4), new System.Windows.Point(mx, bottom));
             }
         }
 
-        for (double h = 0; h <= totalHoursNum; h += majorInterval)
+        foreach (var tick in TickTimes(_windowStart, _windowEnd, majorHours))
         {
-            var hRounded = Math.Round(h / majorInterval) * majorInterval;
-            var x = hRounded * hourPx;
+            var x = (tick - _windowStart).TotalHours * hourPx;
+            if (x < 0 || x > maxX) continue;
+
             dc.DrawLine(markerPen, new System.Windows.Point(x, TopMargin - 4), new System.Windows.Point(x, bottom));
 
-            var totalHoursInt = (int)Math.Round(hRounded);
-
-            string key;
-            if (totalHoursNum > 24 && totalHoursInt % 24 == 0)
+            var label = FormatTickLabel(tick, majorHours);
+            if (!cache.TryGetValue(label, out var ft))
             {
-                var dayDate = _overallStart.Date.AddDays(totalHoursInt / 24);
-                key = "_daylabel_" + dayDate.ToString("yyyyMMdd");
-            }
-            else
-            {
-                key = "_hour_" + (totalHoursInt % 24);
-            }
-
-            if (!cache.TryGetValue(key, out var ft))
-            {
-                string label;
-                if (totalHoursNum > 24 && totalHoursInt % 24 == 0)
-                {
-                    var dayDate = _overallStart.Date.AddDays(totalHoursInt / 24);
-                    label = dayDate.ToString("ddd M/d");
-                }
-                else
-                {
-                    var hh = totalHoursInt % 24;
-                    label = $"{hh:D2}:00";
-                }
-
                 ft = new FormattedText(label, CultureInfo.CurrentCulture,
                     System.Windows.FlowDirection.LeftToRight, _typeface, 10, textBrush, 1.25);
-                cache[key] = ft;
+                cache[label] = ft;
             }
 
             dc.DrawText(ft, new System.Windows.Point(x - ft.Width / 2, 4));
@@ -566,13 +819,15 @@ public class TimelineControl : Canvas
     private void DrawNowLine(DrawingContext dc, double hourPx, MediaPen nowLinePen)
     {
         var now = DateTime.Now;
-        if (now < _overallStart || now > _overallStart + TimeSpan.FromHours(_totalHours)) return;
+        if (now < _windowStart) return;
 
-        var x = (now - _overallStart).TotalHours * hourPx;
+        // Rolling windows are rendered from a snapshot of "now", so allow a little clock drift past the edge.
+        if ((now - _windowEnd).TotalMinutes > 5) return;
+
+        var totalHoursNum = Math.Max(_totalHours, 0.01);
+        var maxX = totalHoursNum * hourPx;
+        var x = Math.Min((now - _windowStart).TotalHours * hourPx, maxX);
         if (x < 0) return;
-
-        var totalHoursNum = Math.Max(_totalHours, 24);
-        if (x > totalHoursNum * hourPx) return;
 
         var bottom = ActualHeight > 0 ? ActualHeight : TopMargin + 8;
         dc.DrawLine(nowLinePen, new System.Windows.Point(x, TopMargin - 4), new System.Windows.Point(x, bottom));

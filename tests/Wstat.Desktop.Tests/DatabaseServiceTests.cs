@@ -316,39 +316,74 @@ public class DatabaseServiceTests : IDisposable
     }
 
     [Fact]
-    public void GetDateRange_Today_returns_correct_bounds()
+    public void GetDateRange_Today_is_a_rolling_24_hours()
     {
         var (start, end) = _sut.GetDateRange(DateFilter.Today);
 
-        start.Should().Be(DateTime.Today);
+        start.Should().BeCloseTo(DateTime.Now.AddHours(-24), TimeSpan.FromSeconds(5));
         end.Should().BeNull();
     }
 
     [Fact]
-    public void GetDateRange_Yesterday_returns_correct_bounds()
+    public void GetDateRange_Yesterday_is_the_previous_24_hours()
     {
         var (start, end) = _sut.GetDateRange(DateFilter.Yesterday);
 
-        start.Should().Be(DateTime.Today.AddDays(-1));
-        end.Should().Be(DateTime.Today);
+        start.Should().BeCloseTo(DateTime.Now.AddHours(-48), TimeSpan.FromSeconds(5));
+        end.Should().BeCloseTo(DateTime.Now.AddHours(-24), TimeSpan.FromSeconds(5));
     }
 
     [Fact]
-    public void GetDateRange_Last7Days_returns_correct_bounds()
+    public void GetDateRange_Last7Days_is_a_rolling_168_hours()
     {
         var (start, end) = _sut.GetDateRange(DateFilter.Last7Days);
 
-        start.Should().Be(DateTime.Today.AddDays(-6));
-        end.Should().Be(DateTime.Today.AddDays(1));
+        start.Should().BeCloseTo(DateTime.Now.AddDays(-7), TimeSpan.FromSeconds(5));
+        end.Should().BeNull();
     }
 
     [Fact]
-    public void GetDateRange_Last30Days_returns_correct_bounds()
+    public void GetDateRange_Last30Days_is_a_rolling_720_hours()
     {
         var (start, end) = _sut.GetDateRange(DateFilter.Last30Days);
 
-        start.Should().Be(DateTime.Today.AddDays(-29));
-        end.Should().Be(DateTime.Today.AddDays(1));
+        start.Should().BeCloseTo(DateTime.Now.AddDays(-30), TimeSpan.FromSeconds(5));
+        end.Should().BeNull();
+    }
+
+    [Fact]
+    public void GetDateRange_Range_uses_supplied_bounds()
+    {
+        var from = new DateTime(2026, 6, 15, 9, 30, 0);
+        var to = new DateTime(2026, 6, 15, 17, 45, 0);
+
+        var (start, end) = _sut.GetDateRange(DateFilter.Range, null, from, to);
+
+        start.Should().Be(from);
+        end.Should().Be(to);
+    }
+
+    [Fact]
+    public void GetAppSummary_Today_covers_the_rolling_24_hours()
+    {
+        InsertApp("recent.exe", 60, startTime: DateTime.Now.AddHours(-2));
+        InsertApp("old.exe", 60, startTime: DateTime.Now.AddHours(-26));
+
+        var summary = _sut.GetAppSummary(DateFilter.Today);
+
+        summary.Should().ContainSingle(a => a.AppName == "recent.exe");
+    }
+
+    [Fact]
+    public void GetAppSummary_with_range_returns_only_entries_inside_bounds()
+    {
+        var now = DateTime.Now;
+        InsertApp("inside.exe", 600, startTime: now.AddHours(-2));
+        InsertApp("outside.exe", 600, startTime: now.AddHours(-5));
+
+        var summary = _sut.GetAppSummary(DateFilter.Range, null, now.AddHours(-3), now.AddHours(-1));
+
+        summary.Should().ContainSingle(a => a.AppName == "inside.exe");
     }
 
     [Fact]

@@ -50,6 +50,14 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <Style TargetType="Button" x:Key="RangeButton" BasedOn="{StaticResource FilterButtonBase}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRangeSelected}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
         <Style TargetType="DataGrid">
             <Setter Property="AutoGenerateColumns" Value="False"/>
             <Setter Property="IsReadOnly" Value="True"/>
@@ -65,6 +73,7 @@
 
     <Grid Margin="12">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -90,7 +99,7 @@
             <DatePicker SelectedDate="{Binding SpecificDate, Mode=TwoWay}"
                         Width="120" Margin="2" Height="24"
                         VerticalAlignment="Center"/>
-            <Button Content="View" Padding="10,4" Margin="2" Cursor="Hand"
+            <Button Content="View Day" Padding="10,4" Margin="2" Cursor="Hand"
                     Command="{Binding FilterSpecificCommand}"/>
             <Button Content="Clear All" Padding="10,4" Margin="2" Cursor="Hand"
                     Command="{Binding ClearDayCommand}"
@@ -107,7 +116,31 @@
                     ToolTip="Settings"/>
         </StackPanel>
 
-        <TabControl Grid.Row="2" SelectionChanged="TabControl_SelectionChanged">
+        <WrapPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="Range:" FontSize="12" VerticalAlignment="Center" Margin="2,0,6,0"
+                       Foreground="{DynamicResource TextMutedBrush}"/>
+            <DatePicker SelectedDate="{Binding RangeStartDate, Mode=TwoWay}"
+                        Width="120" Height="24" Margin="0,2,0,2" VerticalAlignment="Center"
+                        ToolTip="Range start date"/>
+            <TextBox Text="{Binding RangeStartTime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     Width="54" Height="24" Margin="4,2,0,2" VerticalContentAlignment="Center"
+                     ToolTip="Start time (HH:mm)"/>
+            <TextBlock Text="→" FontSize="12" VerticalAlignment="Center" Margin="6,0,6,0"
+                       Foreground="{DynamicResource TextMutedBrush}"/>
+            <DatePicker SelectedDate="{Binding RangeEndDate, Mode=TwoWay}"
+                        Width="120" Height="24" Margin="0,2,0,2" VerticalAlignment="Center"
+                        ToolTip="Range end date"/>
+            <TextBox Text="{Binding RangeEndTime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     Width="54" Height="24" Margin="4,2,8,2" VerticalContentAlignment="Center"
+                     ToolTip="End time (HH:mm)"/>
+            <Button Content="View Range" Style="{StaticResource RangeButton}"
+                    Command="{Binding FilterRangeCommand}"/>
+            <TextBlock Text="Ctrl+click toggle · Shift+click range · Ctrl+drag band · Ctrl+A all · Esc clear"
+                       FontSize="10" VerticalAlignment="Center" Margin="12,0,0,0"
+                       Foreground="{DynamicResource TextMutedBrush}"/>
+        </WrapPanel>
+
+        <TabControl Grid.Row="3" SelectionChanged="TabControl_SelectionChanged">
             <TabItem Header="Applications">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <views:AppsBarControl x:Name="appsBarControl" Background="Transparent" />
@@ -128,6 +161,7 @@
             <TabItem Header="Timeline">
                 <Grid>
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
@@ -135,13 +169,17 @@
                         <ColumnDefinition Width="140"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <ScrollViewer x:Name="labelsScroller" Grid.Column="0"
+                    <TextBlock Grid.Row="0" Grid.ColumnSpan="2"
+                               Text="{Binding TimelineWindowText}"
+                               FontSize="11" Margin="0,0,0,4"
+                               Foreground="{DynamicResource TextMutedBrush}"/>
+                    <ScrollViewer x:Name="labelsScroller" Grid.Row="1" Grid.Column="0"
                                   VerticalScrollBarVisibility="Hidden"
                                   HorizontalScrollBarVisibility="Disabled"
                                   PanningMode="None">
                         <views:TimelineLabelsControl x:Name="timelineLabels" Background="Transparent" />
                     </ScrollViewer>
-                    <ScrollViewer x:Name="barsScroller" Grid.Column="1"
+                    <ScrollViewer x:Name="barsScroller" Grid.Row="1" Grid.Column="1"
                                   VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Auto"
                                   PreviewMouseWheel="BarsScroller_PreviewMouseWheel"
@@ -155,9 +193,9 @@
                             </views:TimelineControl.ContextMenu>
                         </views:TimelineControl>
                     </ScrollViewer>
-                    <GridSplitter Grid.Column="0" Width="5" ResizeDirection="Columns"
+                    <GridSplitter Grid.Row="1" Grid.Column="0" Width="5" ResizeDirection="Columns"
                                   HorizontalAlignment="Right" Background="Transparent"/>
-                    <Border Grid.Row="1" Grid.ColumnSpan="2"
+                    <Border Grid.Row="2" Grid.ColumnSpan="2"
                             Background="{DynamicResource SurfaceBackgroundBrush}"
                             BorderBrush="{DynamicResource SurfaceBorderBrush}"
                             BorderThickness="0,1,0,0"

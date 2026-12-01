@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -21,6 +22,14 @@ public class DashboardViewModel : INotifyPropertyChanged, IDisposable
     private readonly DispatcherTimer _refreshTimer;
     private DateFilter _selectedFilter = DateFilter.Today;
     private DateTime _specificDate = DateTime.Now.AddDays(-1);
+    private DateTime _rangeFrom = DateTime.Today.AddDays(-1);
+    private DateTime _rangeTo = DateTime.Today.AddHours(23).AddMinutes(59);
+    private DateTime? _rangeStartDate = DateTime.Today.AddDays(-1);
+    private DateTime? _rangeEndDate = DateTime.Today;
+    private string _rangeStartTime = "00:00";
+    private string _rangeEndTime = "23:59";
+    private DateTime _timelineWindowStart = DateTime.Today;
+    private DateTime _timelineWindowEnd = DateTime.Now;
     private bool _disposed;
 
     public ObservableCollection<AppSummary> Applications { get; } = new();
@@ -42,6 +51,7 @@ public class DashboardViewModel : INotifyPropertyChanged, IDisposable
                 OnPropertyChanged(nameof(IsLast30DaysSelected));
                 OnPropertyChanged(nameof(IsSpecificSelected));
                 OnPropertyChanged(nameof(IsNotSpecificSelected));
+                OnPropertyChanged(nameof(IsRangeSelected));
                 LoadAll();
             }
         }
@@ -60,11 +70,73 @@ public class DashboardViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
+    public DateTime? RangeStartDate
+    {
+        get => _rangeStartDate;
+        set
+        {
+            if (_rangeStartDate != value)
+            {
+                _rangeStartDate = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public DateTime? RangeEndDate
+    {
+        get => _rangeEndDate;
+        set
+        {
+            if (_rangeEndDate != value)
+            {
+                _rangeEndDate = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string RangeStartTime
+    {
+        get => _rangeStartTime;
+        set
+        {
+            if (_rangeStartTime != value)
+            {
+                _rangeStartTime = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public string RangeEndTime
+    {
+        get => _rangeEndTime;
+        set
+        {
+            if (_rangeEndTime != value)
+            {
+                _rangeEndTime = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    /// <summary>Window the timeline currently draws, derived from the active filter.</summary>
+    public DateTime TimelineWindowStart => _timelineWindowStart;
+
+    public DateTime TimelineWindowEnd => _timelineWindowEnd;
+
+    public string TimelineWindowText =>
+        $"Window: {_timelineWindowStart.ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture)} \u2192 " +
+        $"{_timelineWindowEnd.ToString("ddd d MMM HH:mm", CultureInfo.CurrentCulture)}";
+
     public bool IsTodaySelected => _selectedFilter == DateFilter.Today;
     public bool IsYesterdaySelected => _selectedFilter == DateFilter.Yesterday;
     public bool IsLast7DaysSelected => _selectedFilter == DateFilter.Last7Days;
     public bool IsLast30DaysSelected => _selectedFilter == DateFilter.Last30Days;
     public bool IsSpecificSelected => _selectedFilter == DateFilter.Specific;
+    public bool IsRangeSelected => _selectedFilter == DateFilter.Range;
     public bool IsNotSpecificSelected => _selectedFilter != DateFilter.Specific;
 
     public RelayCommand FilterTodayCommand { get; }
@@ -72,6 +144,7 @@ public class DashboardViewModel : INotifyPropertyChanged, IDisposable
     public RelayCommand FilterLast7DaysCommand { get; }
     public RelayCommand FilterLast30DaysCommand { get; }
     public RelayCommand FilterSpecificCommand { get; }
+    public RelayCommand FilterRangeCommand { get; }
     public RelayCommand ClearDayCommand { get; }
     public RelayCommand ClearProblematicCommand { get; }
     public RelayCommand ExportCsvCommand { get; }
@@ -91,6 +164,7 @@ public class DashboardViewModel : INotifyPropertyChanged, IDisposable
         FilterLast7DaysCommand = new RelayCommand(() => SelectedFilter = DateFilter.Last7Days);
         FilterLast30DaysCommand = new RelayCommand(() => SelectedFilter = DateFilter.Last30Days);
         FilterSpecificCommand = new RelayCommand(() => SelectedFilter = DateFilter.Specific);
+        FilterRangeCommand = new RelayCommand(ApplyRange);
         ClearDayCommand = new RelayCommand(ClearDay);
         ClearProblematicCommand = new RelayCommand(ClearProblematic);
         ExportCsvCommand = new RelayCommand(ExportCsv);
@@ -117,15 +191,20 @@ public class DashboardViewModel : INotifyPropertyChanged, IDisposable
     {
         LoadApps();
         LoadUrls();
-        if (_selectedFilter is DateFilter.Today or DateFilter.Specific)
+        // Everything except Yesterday ends at "now", so its bars and window keep moving.
+        if (_selectedFilter != DateFilter.Yesterday)
             LoadTimeline();
     }
 
     private DateTime? SpecificDateOrNull => _selectedFilter == DateFilter.Specific ? _specificDate : null;
 
+    private (DateTime? start, DateTime? end) RangeBounds =>
+        _selectedFilter == DateFilter.Range ? (_rangeFrom, _rangeTo) : (null, null);
+
     private void LoadApps()
     {
-        var apps = _db.GetAppSummary(_selectedFilter, SpecificDateOrNull);
+        var (rangeStart, rangeEnd) = RangeBounds;
+        var apps = _db.GetAppSummary(_selectedFilter, SpecificDateOrNull, rangeStart, rangeEnd);
         Applications.Clear();
         foreach (var app in apps)
         {
@@ -137,7 +216,8 @@ public class DashboardViewModel : INotifyPropertyChanged, IDisposable
 
     private void LoadUrls()
     {
-        var urls = _db.GetUrlSummary(_selectedFilter, SpecificDateOrNull);
+        var (rangeStart, rangeEnd) = RangeBounds;
+        var urls = _db.GetUrlSummary(_selectedFilter, SpecificDateOrNull, rangeStart, rangeEnd);
         TopUrls.Clear();
         foreach (var url in urls)
             TopUrls.Add(url);
@@ -145,7 +225,16 @@ public class DashboardViewModel : INotifyPropertyChanged, IDisposable
 
     private void LoadTimeline()
     {
-        var raw = _db.GetTimeline(_selectedFilter, SpecificDateOrNull);
+        var (rangeStart, rangeEnd) = RangeBounds;
+        var (windowStart, windowEnd) =
+            _db.GetDateRange(_selectedFilter, SpecificDateOrNull, rangeStart, rangeEnd);
+        var raw = _db.GetTimeline(_selectedFilter, SpecificDateOrNull, rangeStart, rangeEnd);
+
+        _timelineWindowStart = windowStart;
+        _timelineWindowEnd = windowEnd ?? DateTime.Now;
+        OnPropertyChanged(nameof(TimelineWindowStart));
+        OnPropertyChanged(nameof(TimelineWindowEnd));
+        OnPropertyChanged(nameof(TimelineWindowText));
 
         foreach (var entry in raw)
         {
@@ -165,6 +254,46 @@ public class DashboardViewModel : INotifyPropertyChanged, IDisposable
         var count = _db.DeleteRecordsByIds(ids);
         LogWriter.Write($"[Delete] Deleted {count} records by Ids");
         LoadAll();
+    }
+
+    private void ApplyRange()
+    {
+        if (!TryParseTimeOfDay(_rangeStartTime, out var startTime) ||
+            !TryParseTimeOfDay(_rangeEndTime, out var endTime))
+        {
+            System.Windows.MessageBox.Show(
+                "Times must use HH:mm format, for example 09:30.",
+                "Invalid Time",
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+            return;
+        }
+
+        var from = (_rangeStartDate ?? DateTime.Today.AddDays(-1)).Date + startTime;
+        var to = (_rangeEndDate ?? DateTime.Today).Date + endTime;
+
+        if (to < from) (from, to) = (to, from);
+        if (to == from) to = from.AddMinutes(1);
+
+        _rangeFrom = from;
+        _rangeTo = to;
+
+        if (_selectedFilter == DateFilter.Range)
+            LoadAll();
+        else
+            SelectedFilter = DateFilter.Range;
+    }
+
+    private static bool TryParseTimeOfDay(string? text, out TimeSpan time)
+    {
+        time = TimeSpan.Zero;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        if (!DateTime.TryParseExact(text.Trim(), ["H:mm", "HH:mm"], CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var parsed))
+            return false;
+
+        time = parsed.TimeOfDay;
+        return true;
     }
 
     private void ClearDay()

@@ -78,7 +78,23 @@ The main window has two tabs:
 - Columns: URL, Page title, Visit count, Time spent
 
 #### Date filters
-Buttons at the top: **Today**, **Yesterday**, **Last 7 Days**, **Last 30 Days**
+All relative filters are sliding windows that end now, not calendar days:
+
+- **Today** — the last 24 hours
+- **Yesterday** — the 24 hours before that
+- **Last 7 Days** / **Last 30 Days** — the last 7 / 30 × 24 hours
+- **View Day** — one whole calendar day picked with the date picker
+- **View Range** — any start and end, each a date plus an `HH:mm` time (`00:00`–`23:59` by default)
+
+The Timeline tab shows the exact window it is drawing above the chart, and the app column lists every app seen in that window.
+
+#### Selecting timeline entries
+- Click a bar to select it, **Ctrl+click** to toggle one bar, **Shift+click** to select everything between the previous click and this one
+- Drag for a rubber band: plain drag replaces the selection, **Ctrl+drag** adds, **Ctrl+Shift+drag** removes
+- Click an app name in the left column to select all of its bars (**Ctrl+click** toggles that app, **Shift+click** selects a run of app rows)
+- **Ctrl+A** selects everything, **Esc** clears, **Delete** or the right-click menu deletes the selected records
+
+The selection survives the 5-second refresh, and the status bar totals the selected time.
 
 ### Firefox Extension Setup
 
